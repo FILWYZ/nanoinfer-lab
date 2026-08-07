@@ -206,6 +206,7 @@ NanoInfer/
 - [验证与复现](./docs/VALIDATION.md)
 - [完整技术报告](./docs/TECHNICAL_REPORT.zh-CN.md)
 - [HF/Qwen 真实模型验证](./docs/HF_QWEN_VALIDATION.md)
+- [HF/Qwen 阶段优化报告](./docs/PHASE1_HF_QWEN_OPTIMIZATION_REPORT.zh-CN.md)
 - [后续工程 Roadmap](./docs/ROADMAP.md)
 - [模块化学习计划](./docs/LEARNING_PLAN.md)
 - [结构化优化汇总](./artifacts/day07_rmsnorm/optimization_summary.json)
@@ -216,10 +217,9 @@ NanoInfer/
 - 单 GPU；GQA/MQA 已进入 Reference 路径，现有 RoPE+KV CUDA 融合算子仍只加速
   interleaved-RoPE MHA/FP16，HF GQA/BF16 走可审计 fallback；
 - Cached batch 要求所有 slot 逻辑长度相同；
-- 尚无 Paged KV Cache、mixed-length batching、Scheduler 或网络 API；
-- 尚无 Paged KV、Continuous Batching、量化、CUDA Graph 或多 GPU；
+- 尚无 Paged KV、mixed-length/Continuous Batching、Scheduler、网络 API、量化、
+  CUDA Graph 或多 GPU；
 - CUDA 快路径面向 contiguous FP16，其余情况走 Reference fallback；
-- 基准使用 synthetic token IDs，不包含 tokenizer、网络与排队时间；
-- 真实 Qwen 的 Transformers 数值报告是 HF 接入阶段的完成门禁；在 Artifact 生成前
-  不宣称两款目标 checkpoint 已完成端到端验证；
+- 既有性能基准使用 synthetic token IDs，不包含 tokenizer、网络与排队时间；真实
+  Qwen 已完成正确性验证，但尚未完成在线 Serving 性能基准；
 - 本项目展示推理执行链和性能工程，不宣称为生产级服务引擎。
