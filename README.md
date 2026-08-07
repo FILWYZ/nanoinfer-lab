@@ -1,0 +1,194 @@
+# NanoInfer
+
+面向单 GPU Decoder-only Transformer 的可审计 PyTorch/CUDA 推理运行时。
+
+> A compact inference runtime that makes weight contracts, cached execution,
+> CUDA fast paths, performance methodology, and current limitations explicit.
+
+## 一分钟了解项目
+
+NanoInfer 从独立 PyTorch Reference Model 出发，完成了严格权重加载、Full-Prefix、
+Prefill、单 token Decode、固定槽位连续 KV Cache 和 Greedy Generation，并使用四类
+自定义 CUDA 融合算子优化 FP16 Cached Decode。
+
+主负载：RTX 5060、L8/C512/I1408/H8、FP16 SDPA、B1/P128/O32。
+
+| Metric | Initial Cached | Final Cached | Change |
+|---|---:|---:|---:|
+| TPOT P50 | `7.200 ms` | `1.467 ms` | `-79.6%` |
+| Throughput P50 | `138.01 tok/s` | `669.66 tok/s` | `4.85x` final |
+| Peak transient memory | `7,209,984 B` | `2,424,832 B` | `-66.4%` |
+
+验证结果：
+
+- 6 组 B/P Shape Sweep：Cached 相对 Full-Prefix TPOT 提速 `3.07-3.65x`；
+- 73/73 全量测试在普通与 `CUDA_LAUNCH_BLOCKING=1` 模式均通过；
+- 21/21 自定义算子通过 Compute Sanitizer memcheck，`0 errors`；
+- MiniMind 同权重 Full-Prefix 作为外部正确性 Oracle。
+
+## 解决了什么问题
+
+一个能输出 logits 的模型并不等于推理运行时。NanoInfer 将以下问题组织成可测试的
+工程闭环：
+
+1. Config 如何区分结构合法、当前支持与运行容量；
+2. 外部 checkpoint 如何显式映射并在失败时保持模型未修改；
+3. Cached step 如何逐步对齐 Full-Prefix Oracle；
+4. KV Cache 如何管理物理写入、逻辑长度、slot 生命周期与异常恢复；
+5. 如何用 Profiler 和公平 A/B 识别真正的端到端优化，而不是只展示算子微基准。
+
+## 实现范围
+
+### Runtime
+
+- immutable `ModelConfig` / `RuntimeConfig` 与支持矩阵；
+- explicit MiniMind-to-canonical weight adapter；
+- transactional Strict Loader：key、shape、dtype、tie、collision；
+- PyTorch Reference Model：RMSNorm、RoPE、MHA、SwiGLU；
+- Full-Prefix、Prefill、单 token Decode；
+- `[layers, slots, Hkv, Tmax, head_dim]` 连续 K/V storage；
+- slot lease/release、容量检查、逻辑长度与 staged append；
+- EOS、PAD、最大新 token、finish reason 与异常回收。
+
+### CUDA fast paths
+
+- fused RoPE + KV append；
+- fused RMSNorm；
+- fused SwiGLU；
+- fused residual Add + RMSNorm；
+- PyTorch Dispatcher、FakeTensor/opcheck、current CUDA stream；
+- contiguous FP16 快路径和可审计 PyTorch fallback。
+
+### Retained optimizations
+
+- 连续 slot 的 zero-copy Cache view；
+- slot/position metadata 复用；
+- trusted internal Decode token validation；
+- Prefill 与 single-query Decode 的结构化 SDPA Mask；
+- 跨层 deferred residual scheduling。
+
+## 架构
+
+```mermaid
+flowchart TD
+    A["Model / Runtime Config"] --> B["Support validation"]
+    C["External checkpoint"] --> D["Explicit adapter"]
+    D --> E["Canonical state"]
+    E --> F["Transactional strict loader"]
+    B --> G["NanoInferModel"]
+    F --> G
+    G --> H["Full-prefix oracle path"]
+    G --> I["Prefill"]
+    G --> J["Single-token Decode"]
+    I --> K["Fixed-slot KV Cache"]
+    J --> K
+    I --> L["Greedy generation"]
+    J --> L
+    M["PyTorch fallback"] --> G
+    N["CUDA extension fast paths"] --> G
+```
+
+更详细的所有权、状态提交和快路径设计见
+[ARCHITECTURE.md](./docs/ARCHITECTURE.md)。
+
+## 快速开始
+
+### 1. 安装 Reference Runtime
+
+```bash
+cd NanoInfer
+python -m venv .venv
+source .venv/bin/activate
+
+# 先安装与本机 CPU/CUDA 环境匹配的 PyTorch
+python -m pip install -e .
+```
+
+### 2. 运行不依赖外部 Oracle 的测试
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests -v
+```
+
+未设置 `MINIMINDLAB_ROOT` 时，3 个 MiniMind 集成测试模块会明确显示为 skipped；
+Config、Loader、Cache、Benchmark、Comparison 等自包含测试仍会运行。
+
+### 3. 构建 CUDA Extension
+
+```bash
+TORCH_CUDA_ARCH_LIST=12.0 MAX_JOBS=4 \
+python setup_cuda.py build_ext --inplace
+```
+
+`12.0` 对应本项目实测 RTX 5060。其他 GPU 请按实际 Compute Capability 设置。
+
+### 4. 运行端到端基准
+
+```bash
+PYTHONPATH=src python scripts/run_performance_baseline.py \
+  --device cuda:0 \
+  --dtype float16 \
+  --attention-backend sdpa \
+  --batch-size 1 \
+  --prompt-length 128 \
+  --output-tokens 32 \
+  --warmup-runs 3 \
+  --measured-runs 20 \
+  --output artifacts/reproduction_b1_p128_o32.json
+```
+
+完整测试矩阵、MiniMind Oracle 接入、阻塞回归和 Compute Sanitizer 命令见
+[VALIDATION.md](./docs/VALIDATION.md)。
+
+## 性能工程结论
+
+初始 Cached Decode 比 Full-Prefix 更慢。Profiler 表明理论 FLOPs 节省被 Cache gather、
+K/V concat、显式 mask、细粒度归一化和大量小 kernel launch 抵消。最终版本逐步删除
+这些热路径开销，使主要 CUDA self time 回到供应商 GEMV/GEMM 与 FlashAttention。
+
+最终 8-step Decode Profile：
+
+| Hotspot | CUDA self time |
+|---|---:|
+| GEMV/GEMM | `69.11%` |
+| FlashAttention | `17.40%` |
+| Add+RMSNorm | `6.97%` |
+| RoPE+KV append | `3.26%` |
+| SwiGLU | `1.82%` |
+| Standalone RMSNorm | `0.44%` |
+
+详细阶段结果与公平基线说明见 [PERFORMANCE.md](./docs/PERFORMANCE.md)。
+
+## 目录结构
+
+```text
+NanoInfer/
+├── src/nanoinfer/       # Config、Loader、Model、Cache、Executor、Generation
+├── csrc/                # CUDA kernels 与 PyTorch C++ registration
+├── tests/               # 单元、集成、CUDA operator tests
+├── scripts/             # benchmark、profile、shape sweep、validation
+├── artifacts/           # 精选结构化结果与可核对原始样本
+├── docs/                # 架构、性能、验证、完整技术报告
+├── pyproject.toml       # Reference Runtime package
+└── setup_cuda.py        # Optional CUDA Extension build
+```
+
+## 文档
+
+- [运行时架构](./docs/ARCHITECTURE.md)
+- [性能优化与实测](./docs/PERFORMANCE.md)
+- [验证与复现](./docs/VALIDATION.md)
+- [完整技术报告](./docs/TECHNICAL_REPORT.zh-CN.md)
+- [结构化优化汇总](./artifacts/day07_rmsnorm/optimization_summary.json)
+- [最终 Shape Sweep](./artifacts/day07_final_shape_sweep/shape_sweep_summary.json)
+
+## 当前边界
+
+- 单 GPU，P0 仅支持 MHA，即 `Hq == Hkv`；
+- Cached batch 要求所有 slot 逻辑长度相同；
+- 尚无 Paged KV Cache、mixed-length batching、Scheduler 或网络 API；
+- 尚无 GQA/MQA、量化、CUDA Graph 或多 GPU；
+- CUDA 快路径面向 contiguous FP16，其余情况走 Reference fallback；
+- 基准使用 synthetic token IDs，不包含 tokenizer、网络与排队时间；
+- 本项目展示推理执行链和性能工程，不宣称为生产级服务引擎。
+

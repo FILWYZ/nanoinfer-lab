@@ -1,0 +1,26 @@
+# Public Performance Evidence
+
+This directory contains the compact evidence needed to audit NanoInfer's public performance claims.
+Large PyTorch Profiler traces are excluded from Git because they exceed 10 MB and can be regenerated
+with the commands in [VALIDATION.md](../docs/VALIDATION.md).
+
+## Evidence map
+
+| Path | Purpose |
+|---|---|
+| `day06_performance_baseline/b1_p128_o32_fp16_sdpa_baseline_v1.json` | Initial Cached and Full-Prefix raw samples |
+| `day06_performance_baseline/cached_decode_profile_summary.json` | Initial Decode hotspot summary |
+| `day06_performance_baseline/rope_kv_append_microbenchmark_v1.json` | Fused RoPE+KV append microbenchmark |
+| `day07_rmsnorm/b1_p128_o32_deferred_residual_on_v1_repeat20.json` | Final repeated end-to-end main workload |
+| `day07_rmsnorm/optimization_summary.json` | Initial-to-final metrics and validation summary |
+| `day07_rmsnorm/deferred_residual_v1_profile_summary.json` | Final Decode hotspot summary |
+| `day07_rmsnorm/*_microbenchmark_v1.json` | Fused operator microbenchmarks |
+| `day07_final_shape_sweep/shape_sweep_summary.json` | Six B/P Cached vs Full-Prefix cases |
+
+## Interpretation rules
+
+- End-to-end TPOT and throughput determine whether an optimization is retained.
+- Microbenchmarks explain local kernel behavior; they do not replace runtime results.
+- Results apply to the recorded GPU, toolchain, model shape and workload.
+- Synthetic token IDs exclude tokenizer, networking, queuing and scheduler time.
+- The repository does not claim equivalence to production engines such as vLLM or TensorRT-LLM.

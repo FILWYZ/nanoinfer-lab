@@ -1,0 +1,556 @@
+{
+  "measurement": {
+    "warmup_runs": 2,
+    "measured_runs": 5,
+    "serial_execution": true,
+    "common": "8-layer C512 FP16 SDPA, output_tokens=32"
+  },
+  "results": [
+    {
+      "batch_size": 1,
+      "prompt_length": 32,
+      "output_tokens": 32,
+      "cached": {
+        "ttft_ms": {
+          "count": 5,
+          "minimum": 1.838117,
+          "mean": 1.8563416,
+          "p50": 1.859074,
+          "p95": 1.8666942,
+          "maximum": 1.866736
+        },
+        "tpot_ms": {
+          "count": 155,
+          "minimum": 1.405315,
+          "mean": 1.4478333419354839,
+          "p50": 1.444032,
+          "p95": 1.4915812999999998,
+          "maximum": 1.59525
+        },
+        "generation_ms": {
+          "count": 5,
+          "minimum": 46.541031999999994,
+          "mean": 46.7391752,
+          "p50": 46.64047,
+          "p95": 47.01234039999999,
+          "maximum": 47.052831999999995
+        },
+        "tokens_per_second": {
+          "count": 5,
+          "minimum": 680.0865886244637,
+          "mean": 684.6615190427713,
+          "p50": 686.0994325314474,
+          "p95": 687.3584130214678,
+          "maximum": 687.5653294495061
+        },
+        "peak_transient_memory_bytes": {
+          "count": 5,
+          "minimum": 606208.0,
+          "mean": 606208.0,
+          "p50": 606208.0,
+          "p95": 606208.0,
+          "maximum": 606208.0
+        }
+      },
+      "full_prefix": {
+        "ttft_ms": {
+          "count": 5,
+          "minimum": 4.668124,
+          "mean": 4.8094976,
+          "p50": 4.846179,
+          "p95": 4.862469999999999,
+          "maximum": 4.866337
+        },
+        "tpot_ms": {
+          "count": 155,
+          "minimum": 4.633497,
+          "mean": 4.824692006451613,
+          "p50": 4.781967,
+          "p95": 5.0170382,
+          "maximum": 6.228929
+        },
+        "generation_ms": {
+          "count": 5,
+          "minimum": 153.376487,
+          "mean": 154.37494980000002,
+          "p50": 153.864556,
+          "p95": 155.4344464,
+          "maximum": 155.44724100000002
+        },
+        "tokens_per_second": {
+          "count": 5,
+          "minimum": 205.85762599671997,
+          "mean": 207.29403140247285,
+          "p50": 207.97512326360598,
+          "p95": 208.52116599953388,
+          "maximum": 208.63693403018155
+        },
+        "peak_transient_memory_bytes": {
+          "count": 5,
+          "minimum": 1194496.0,
+          "mean": 1194496.0,
+          "p50": 1194496.0,
+          "p95": 1194496.0,
+          "maximum": 1194496.0
+        }
+      },
+      "artifact": "b1_p32_o32_fp16_sdpa.json",
+      "cached_tpot_speedup_vs_full": 3.311538109958782
+    },
+    {
+      "batch_size": 1,
+      "prompt_length": 128,
+      "output_tokens": 32,
+      "cached": {
+        "ttft_ms": {
+          "count": 5,
+          "minimum": 1.83457,
+          "mean": 1.9512281999999999,
+          "p50": 1.935152,
+          "p95": 2.1424054,
+          "maximum": 2.193434
+        },
+        "tpot_ms": {
+          "count": 155,
+          "minimum": 1.429567,
+          "mean": 1.551161987096774,
+          "p50": 1.498908,
+          "p95": 1.8470778,
+          "maximum": 3.236489
+        },
+        "generation_ms": {
+          "count": 5,
+          "minimum": 47.863228,
+          "mean": 50.0372498,
+          "p50": 49.918293999999996,
+          "p95": 52.2858614,
+          "maximum": 52.595272
+        },
+        "tokens_per_second": {
+          "count": 5,
+          "minimum": 608.4197073835838,
+          "mean": 640.2312533649041,
+          "p50": 641.0475486201512,
+          "p95": 666.1091649208795,
+          "maximum": 668.5717060286865
+        },
+        "peak_transient_memory_bytes": {
+          "count": 5,
+          "minimum": 2424832.0,
+          "mean": 2424832.0,
+          "p50": 2424832.0,
+          "p95": 2424832.0,
+          "maximum": 2424832.0
+        }
+      },
+      "full_prefix": {
+        "ttft_ms": {
+          "count": 5,
+          "minimum": 4.839784,
+          "mean": 4.9208625999999995,
+          "p50": 4.926271,
+          "p95": 5.0246534,
+          "maximum": 5.047079
+        },
+        "tpot_ms": {
+          "count": 155,
+          "minimum": 4.642083,
+          "mean": 5.0520172193548385,
+          "p50": 4.878347,
+          "p95": 5.546449399999999,
+          "maximum": 13.531123
+        },
+        "generation_ms": {
+          "count": 5,
+          "minimum": 157.595677,
+          "mean": 161.5333964,
+          "p50": 158.994729,
+          "p95": 170.60459880000002,
+          "maximum": 173.45106
+        },
+        "tokens_per_second": {
+          "count": 5,
+          "minimum": 184.49008037195043,
+          "mean": 198.35975932414763,
+          "p50": 201.26453374438594,
+          "p95": 202.84331966674466,
+          "maximum": 203.0512550163416
+        },
+        "peak_transient_memory_bytes": {
+          "count": 5,
+          "minimum": 3014144.0,
+          "mean": 3014144.0,
+          "p50": 3014144.0,
+          "p95": 3014144.0,
+          "maximum": 3014144.0
+        }
+      },
+      "artifact": "b1_p128_o32_fp16_sdpa.json",
+      "cached_tpot_speedup_vs_full": 3.2546006826302882
+    },
+    {
+      "batch_size": 1,
+      "prompt_length": 256,
+      "output_tokens": 32,
+      "cached": {
+        "ttft_ms": {
+          "count": 5,
+          "minimum": 1.893874,
+          "mean": 1.927108,
+          "p50": 1.917551,
+          "p95": 1.964706,
+          "maximum": 1.969237
+        },
+        "tpot_ms": {
+          "count": 155,
+          "minimum": 1.449487,
+          "mean": 1.5636542322580647,
+          "p50": 1.516826,
+          "p95": 1.7903202999999999,
+          "maximum": 3.131184
+        },
+        "generation_ms": {
+          "count": 5,
+          "minimum": 49.212336,
+          "mean": 50.4003892,
+          "p50": 49.823021,
+          "p95": 52.373553599999994,
+          "maximum": 52.79535
+        },
+        "tokens_per_second": {
+          "count": 5,
+          "minimum": 606.1139854172764,
+          "mean": 635.3253158287376,
+          "p50": 642.273378003313,
+          "p95": 649.527231923319,
+          "maximum": 650.2434674102851
+        },
+        "peak_transient_memory_bytes": {
+          "count": 5,
+          "minimum": 5111808.0,
+          "mean": 5111808.0,
+          "p50": 5111808.0,
+          "p95": 5111808.0,
+          "maximum": 5111808.0
+        }
+      },
+      "full_prefix": {
+        "ttft_ms": {
+          "count": 5,
+          "minimum": 4.763877,
+          "mean": 4.8759078,
+          "p50": 4.876306,
+          "p95": 4.9508196,
+          "maximum": 4.962007
+        },
+        "tpot_ms": {
+          "count": 155,
+          "minimum": 4.553486,
+          "mean": 4.849992683870968,
+          "p50": 4.788951,
+          "p95": 5.3623689999999975,
+          "maximum": 6.262603
+        },
+        "generation_ms": {
+          "count": 5,
+          "minimum": 154.032877,
+          "mean": 155.225681,
+          "p50": 155.228536,
+          "p95": 156.590283,
+          "maximum": 156.894217
+        },
+        "tokens_per_second": {
+          "count": 5,
+          "minimum": 203.95907900161802,
+          "mean": 206.15933602928658,
+          "p50": 206.1476634682685,
+          "p95": 207.5959134968611,
+          "maximum": 207.74785632290696
+        },
+        "peak_transient_memory_bytes": {
+          "count": 5,
+          "minimum": 5440000.0,
+          "mean": 5440000.0,
+          "p50": 5440000.0,
+          "p95": 5440000.0,
+          "maximum": 5440000.0
+        }
+      },
+      "artifact": "b1_p256_o32_fp16_sdpa.json",
+      "cached_tpot_speedup_vs_full": 3.1572184284815794
+    },
+    {
+      "batch_size": 4,
+      "prompt_length": 32,
+      "output_tokens": 32,
+      "cached": {
+        "ttft_ms": {
+          "count": 5,
+          "minimum": 1.849671,
+          "mean": 1.9173341999999998,
+          "p50": 1.912375,
+          "p95": 2.0153961999999996,
+          "maximum": 2.040192
+        },
+        "tpot_ms": {
+          "count": 155,
+          "minimum": 1.476108,
+          "mean": 1.5970794967741937,
+          "p50": 1.566176,
+          "p95": 1.7661267999999999,
+          "maximum": 2.846235
+        },
+        "generation_ms": {
+          "count": 5,
+          "minimum": 50.20786,
+          "mean": 51.4267986,
+          "p50": 51.57685,
+          "p95": 52.2534122,
+          "maximum": 52.304137
+        },
+        "tokens_per_second": {
+          "count": 5,
+          "minimum": 2447.2251592641705,
+          "mean": 2489.5156117431206,
+          "p50": 2481.7335684517375,
+          "p95": 2541.534915907178,
+          "maximum": 2549.401627553933
+        },
+        "peak_transient_memory_bytes": {
+          "count": 5,
+          "minimum": 2424832.0,
+          "mean": 2424832.0,
+          "p50": 2424832.0,
+          "p95": 2424832.0,
+          "maximum": 2424832.0
+        }
+      },
+      "full_prefix": {
+        "ttft_ms": {
+          "count": 5,
+          "minimum": 4.758209,
+          "mean": 4.9784407999999996,
+          "p50": 4.839617,
+          "p95": 5.3821106,
+          "maximum": 5.475291
+        },
+        "tpot_ms": {
+          "count": 155,
+          "minimum": 4.562857,
+          "mean": 4.871073787096774,
+          "p50": 4.811727,
+          "p95": 5.2824742,
+          "maximum": 6.415419
+        },
+        "generation_ms": {
+          "count": 5,
+          "minimum": 154.142779,
+          "mean": 155.9817282,
+          "p50": 156.611406,
+          "p95": 157.412343,
+          "maximum": 157.44156
+        },
+        "tokens_per_second": {
+          "count": 5,
+          "minimum": 813.0000744403193,
+          "mean": 820.677145043587,
+          "p50": 817.309564285503,
+          "p95": 830.1035537961087,
+          "maximum": 830.398938116978
+        },
+        "peak_transient_memory_bytes": {
+          "count": 5,
+          "minimum": 4776448.0,
+          "mean": 4776448.0,
+          "p50": 4776448.0,
+          "p95": 4776448.0,
+          "maximum": 4776448.0
+        }
+      },
+      "artifact": "b4_p32_o32_fp16_sdpa.json",
+      "cached_tpot_speedup_vs_full": 3.072277317491776
+    },
+    {
+      "batch_size": 4,
+      "prompt_length": 128,
+      "output_tokens": 32,
+      "cached": {
+        "ttft_ms": {
+          "count": 5,
+          "minimum": 1.972971,
+          "mean": 1.9937054,
+          "p50": 1.989737,
+          "p95": 2.0201496000000003,
+          "maximum": 2.026676
+        },
+        "tpot_ms": {
+          "count": 155,
+          "minimum": 1.542439,
+          "mean": 1.713586993548387,
+          "p50": 1.596452,
+          "p95": 2.3673895999999983,
+          "maximum": 4.087015
+        },
+        "generation_ms": {
+          "count": 5,
+          "minimum": 51.270769,
+          "mean": 55.1149022,
+          "p50": 52.685532,
+          "p95": 60.238471999999994,
+          "maximum": 60.342424
+        },
+        "tokens_per_second": {
+          "count": 5,
+          "minimum": 2121.227347446301,
+          "mean": 2334.928944748204,
+          "p50": 2429.50949038533,
+          "p95": 2494.7796675313534,
+          "maximum": 2496.549252069927
+        },
+        "peak_transient_memory_bytes": {
+          "count": 5,
+          "minimum": 9699328.0,
+          "mean": 9699328.0,
+          "p50": 9699328.0,
+          "p95": 9699328.0,
+          "maximum": 9699328.0
+        }
+      },
+      "full_prefix": {
+        "ttft_ms": {
+          "count": 5,
+          "minimum": 4.842592,
+          "mean": 5.0946656,
+          "p50": 4.954203,
+          "p95": 5.660936599999999,
+          "maximum": 5.833366
+        },
+        "tpot_ms": {
+          "count": 155,
+          "minimum": 4.794212,
+          "mean": 4.998561058064516,
+          "p50": 4.937823,
+          "p95": 5.3192653,
+          "maximum": 6.138073
+        },
+        "generation_ms": {
+          "count": 5,
+          "minimum": 157.20747599999999,
+          "mean": 160.05005839999998,
+          "p50": 160.138697,
+          "p95": 161.53053920000002,
+          "maximum": 161.537614
+        },
+        "tokens_per_second": {
+          "count": 5,
+          "minimum": 792.385109761495,
+          "mean": 799.8281571113606,
+          "p50": 799.3071156311457,
+          "p95": 811.5043640453604,
+          "maximum": 814.2106422470647
+        },
+        "peak_transient_memory_bytes": {
+          "count": 5,
+          "minimum": 12054016.0,
+          "mean": 12054016.0,
+          "p50": 12054016.0,
+          "p95": 12054016.0,
+          "maximum": 12054016.0
+        }
+      },
+      "artifact": "b4_p128_o32_fp16_sdpa.json",
+      "cached_tpot_speedup_vs_full": 3.0929980982829424
+    },
+    {
+      "batch_size": 4,
+      "prompt_length": 256,
+      "output_tokens": 32,
+      "cached": {
+        "ttft_ms": {
+          "count": 5,
+          "minimum": 2.691896,
+          "mean": 2.8294196,
+          "p50": 2.734931,
+          "p95": 3.1692687999999998,
+          "maximum": 3.273986
+        },
+        "tpot_ms": {
+          "count": 155,
+          "minimum": 1.49975,
+          "mean": 1.6005497096774193,
+          "p50": 1.574091,
+          "p95": 1.7814344999999996,
+          "maximum": 2.657234
+        },
+        "generation_ms": {
+          "count": 5,
+          "minimum": 51.839946000000005,
+          "mean": 52.4464606,
+          "p50": 52.247486,
+          "p95": 53.680678799999995,
+          "maximum": 54.033962
+        },
+        "tokens_per_second": {
+          "count": 5,
+          "minimum": 2368.880519995924,
+          "mean": 2441.16231197447,
+          "p50": 2449.8786410507864,
+          "p95": 2469.105826268649,
+          "maximum": 2469.1383744882755
+        },
+        "peak_transient_memory_bytes": {
+          "count": 5,
+          "minimum": 19398656.0,
+          "mean": 19398656.0,
+          "p50": 19398656.0,
+          "p95": 19398656.0,
+          "maximum": 19398656.0
+        }
+      },
+      "full_prefix": {
+        "ttft_ms": {
+          "count": 5,
+          "minimum": 5.553216,
+          "mean": 5.7309978,
+          "p50": 5.628453,
+          "p95": 6.099186,
+          "maximum": 6.209561
+        },
+        "tpot_ms": {
+          "count": 155,
+          "minimum": 5.552176,
+          "mean": 5.788740445161291,
+          "p50": 5.73857,
+          "p95": 6.1273669,
+          "maximum": 6.90483
+        },
+        "generation_ms": {
+          "count": 5,
+          "minimum": 183.691992,
+          "mean": 185.1819516,
+          "p50": 185.429184,
+          "p95": 186.494299,
+          "maximum": 186.68283100000002
+        },
+        "tokens_per_second": {
+          "count": 5,
+          "minimum": 685.6549116720862,
+          "mean": 691.2342965946622,
+          "p50": 690.2904776844621,
+          "p95": 696.3094463044566,
+          "maximum": 696.8186179830856
+        },
+        "peak_transient_memory_bytes": {
+          "count": 5,
+          "minimum": 23594496.0,
+          "mean": 23594496.0,
+          "p50": 23594496.0,
+          "p95": 23594496.0,
+          "maximum": 23594496.0
+        }
+      },
+      "artifact": "b4_p256_o32_fp16_sdpa.json",
+      "cached_tpot_speedup_vs_full": 3.6456405633473543
+    }
+  ]
+}

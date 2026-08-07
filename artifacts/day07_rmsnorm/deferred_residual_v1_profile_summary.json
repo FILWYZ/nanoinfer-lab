@@ -1,0 +1,961 @@
+{
+  "environment": {
+    "torch": "2.13.0+cu130",
+    "torch_cuda": "13.0",
+    "device_name": "NVIDIA GeForce RTX 5060",
+    "nanoinfer_cuda_extension": true,
+    "nanoinfer_fused_rmsnorm": true,
+    "nanoinfer_fused_swiglu": true,
+    "nanoinfer_fused_add_rmsnorm": true,
+    "nanoinfer_deferred_residual": true,
+    "nanoinfer_cached_sdpa_mask_fast_path": true
+  },
+  "workload": {
+    "batch_size": 1,
+    "prompt_length": 128,
+    "profile_steps": 8,
+    "dtype": "float16",
+    "attention_backend": "sdpa"
+  },
+  "sort_key": "self_device_time_total_us",
+  "top_events": [
+    {
+      "name": "nanoinfer_decode_iteration",
+      "count": 8,
+      "input_shapes": [],
+      "self_cpu_time_total_us": 0.0,
+      "cpu_time_total_us": 0.0,
+      "self_device_time_total_us": 60934.12400000001,
+      "device_time_total_us": 60934.12400000001,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "std::enable_if<!(false), void>::type internal::gemvx::kernel<int, int, __half, __half, __half, float, false, true, true, false, 7, false, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half const>, cublasGemvTensorStridedBatched<__half>, float>)",
+      "count": 256,
+      "input_shapes": [],
+      "self_cpu_time_total_us": 0.0,
+      "cpu_time_total_us": 0.0,
+      "self_device_time_total_us": 2190.730000000098,
+      "device_time_total_us": 2190.730000000098,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "aten::mm",
+      "count": 64,
+      "input_shapes": [
+        [
+          1,
+          512
+        ],
+        [
+          512,
+          2816
+        ]
+      ],
+      "self_cpu_time_total_us": 563.6950000000943,
+      "cpu_time_total_us": 921.4600000000792,
+      "self_device_time_total_us": 937.3330000000569,
+      "device_time_total_us": 937.3330000000569,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 360448,
+      "device_memory_usage": 360448
+    },
+    {
+      "name": "void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64, 128, 128, 4, false, false, cutlass::half_t, Flash_kernel_traits<64, 128, 128, 4, cutlass::half_t> >, false, false, false, false, false, true, false, false>(pytorch_flash::Flash_fwd_params)",
+      "count": 64,
+      "input_shapes": [],
+      "self_cpu_time_total_us": 0.0,
+      "cpu_time_total_us": 0.0,
+      "self_device_time_total_us": 569.7569999999541,
+      "device_time_total_us": 569.7569999999541,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "aten::mm",
+      "count": 64,
+      "input_shapes": [
+        [
+          1,
+          512
+        ],
+        [
+          512,
+          1536
+        ]
+      ],
+      "self_cpu_time_total_us": 4265.997000000018,
+      "cpu_time_total_us": 26769.93799999995,
+      "self_device_time_total_us": 567.8059999999969,
+      "device_time_total_us": 586.1740000000136,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 196608,
+      "device_memory_usage": 196608
+    },
+    {
+      "name": "aten::mm",
+      "count": 64,
+      "input_shapes": [
+        [
+          1,
+          1408
+        ],
+        [
+          1408,
+          512
+        ]
+      ],
+      "self_cpu_time_total_us": 548.474000000133,
+      "cpu_time_total_us": 893.5899999999674,
+      "self_device_time_total_us": 425.7529999999824,
+      "device_time_total_us": 425.7529999999824,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 65536,
+      "device_memory_usage": 65536
+    },
+    {
+      "name": "aten::mm",
+      "count": 64,
+      "input_shapes": [
+        [
+          1,
+          512
+        ],
+        [
+          512,
+          512
+        ]
+      ],
+      "self_cpu_time_total_us": 736.24099999998,
+      "cpu_time_total_us": 1152.3669999999402,
+      "self_device_time_total_us": 259.8380000000616,
+      "device_time_total_us": 259.8380000000616,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 65536,
+      "device_memory_usage": 65536
+    },
+    {
+      "name": "nanoinfer::add_rmsnorm",
+      "count": 128,
+      "input_shapes": [
+        [
+          1,
+          1,
+          512
+        ],
+        [
+          1,
+          1,
+          512
+        ],
+        [
+          512
+        ],
+        []
+      ],
+      "self_cpu_time_total_us": 623.0730000005715,
+      "cpu_time_total_us": 1932.1440000001458,
+      "self_device_time_total_us": 228.13399999988906,
+      "device_time_total_us": 228.13399999988906,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 262144
+    },
+    {
+      "name": "(anonymous namespace)::add_rmsnorm_fp16_kernel(__half const*, __half const*, __half const*, __half*, __half*, long, float)",
+      "count": 128,
+      "input_shapes": [],
+      "self_cpu_time_total_us": 0.0,
+      "cpu_time_total_us": 0.0,
+      "self_device_time_total_us": 228.13399999988906,
+      "device_time_total_us": 228.13399999988906,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "nanoinfer::rope_kv_append",
+      "count": 64,
+      "input_shapes": [
+        [
+          1,
+          8,
+          1,
+          64
+        ],
+        [
+          1,
+          8,
+          1,
+          64
+        ],
+        [
+          1,
+          8,
+          1,
+          64
+        ],
+        [
+          512,
+          32
+        ],
+        [
+          512,
+          32
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          8,
+          512,
+          64
+        ],
+        [
+          1,
+          8,
+          512,
+          64
+        ],
+        [
+          1
+        ],
+        []
+      ],
+      "self_cpu_time_total_us": 366.62499999995634,
+      "cpu_time_total_us": 1002.9270000000251,
+      "self_device_time_total_us": 106.65399999992223,
+      "device_time_total_us": 106.65399999992223,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 65536
+    },
+    {
+      "name": "(anonymous namespace)::rope_kv_append_fp16_kernel(__half const*, __half const*, __half const*, void const*, void const*, bool, long const*, long const*, __half*, __half*, __half*, long, long, long, long, long, long, long, long, long, long, long, long, long, long, long, long, long, long, long)",
+      "count": 64,
+      "input_shapes": [],
+      "self_cpu_time_total_us": 0.0,
+      "cpu_time_total_us": 0.0,
+      "self_device_time_total_us": 106.65399999992223,
+      "device_time_total_us": 106.65399999992223,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "aten::_flash_attention_forward",
+      "count": 8,
+      "input_shapes": [
+        [
+          1,
+          1,
+          8,
+          64
+        ],
+        [
+          1,
+          129,
+          8,
+          64
+        ],
+        [
+          1,
+          129,
+          8,
+          64
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "self_cpu_time_total_us": 409.0950000000448,
+      "cpu_time_total_us": 7146.531999999992,
+      "self_device_time_total_us": 73.18399999999383,
+      "device_time_total_us": 95.00800000001618,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 20480
+    },
+    {
+      "name": "aten::mm",
+      "count": 8,
+      "input_shapes": [
+        [
+          1,
+          512
+        ],
+        [
+          512,
+          6400
+        ]
+      ],
+      "self_cpu_time_total_us": 1638.0,
+      "cpu_time_total_us": 1719.9780000000028,
+      "self_device_time_total_us": 71.67900000003283,
+      "device_time_total_us": 88.31900000003225,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 102400,
+      "device_memory_usage": 102400
+    },
+    {
+      "name": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_f16_s161616gemm_f16_16x16_128x2_tn_align8>(cutlass_80_wmma_tensorop_f16_s161616gemm_f16_16x16_128x2_tn_align8::Params)",
+      "count": 8,
+      "input_shapes": [],
+      "self_cpu_time_total_us": 0.0,
+      "cpu_time_total_us": 0.0,
+      "self_device_time_total_us": 71.67900000003283,
+      "device_time_total_us": 71.67900000003283,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "aten::_flash_attention_forward",
+      "count": 8,
+      "input_shapes": [
+        [
+          1,
+          1,
+          8,
+          64
+        ],
+        [
+          1,
+          134,
+          8,
+          64
+        ],
+        [
+          1,
+          134,
+          8,
+          64
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "self_cpu_time_total_us": 67.74200000008568,
+      "cpu_time_total_us": 218.82600000000093,
+      "self_device_time_total_us": 71.00800000000163,
+      "device_time_total_us": 71.00800000000163,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 20480
+    },
+    {
+      "name": "aten::_flash_attention_forward",
+      "count": 8,
+      "input_shapes": [
+        [
+          1,
+          1,
+          8,
+          64
+        ],
+        [
+          1,
+          131,
+          8,
+          64
+        ],
+        [
+          1,
+          131,
+          8,
+          64
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "self_cpu_time_total_us": 66.37399999993795,
+      "cpu_time_total_us": 215.3819999999978,
+      "self_device_time_total_us": 70.97500000000582,
+      "device_time_total_us": 70.97500000000582,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 20480
+    },
+    {
+      "name": "aten::_flash_attention_forward",
+      "count": 8,
+      "input_shapes": [
+        [
+          1,
+          1,
+          8,
+          64
+        ],
+        [
+          1,
+          135,
+          8,
+          64
+        ],
+        [
+          1,
+          135,
+          8,
+          64
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "self_cpu_time_total_us": 71.56700000009732,
+      "cpu_time_total_us": 274.49199999996927,
+      "self_device_time_total_us": 70.97500000000582,
+      "device_time_total_us": 70.97500000000582,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 20480
+    },
+    {
+      "name": "aten::_flash_attention_forward",
+      "count": 8,
+      "input_shapes": [
+        [
+          1,
+          1,
+          8,
+          64
+        ],
+        [
+          1,
+          136,
+          8,
+          64
+        ],
+        [
+          1,
+          136,
+          8,
+          64
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "self_cpu_time_total_us": 69.18900000010035,
+      "cpu_time_total_us": 229.66700000007404,
+      "self_device_time_total_us": 70.97499999994761,
+      "device_time_total_us": 70.97499999994761,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 20480
+    },
+    {
+      "name": "aten::_flash_attention_forward",
+      "count": 8,
+      "input_shapes": [
+        [
+          1,
+          1,
+          8,
+          64
+        ],
+        [
+          1,
+          133,
+          8,
+          64
+        ],
+        [
+          1,
+          133,
+          8,
+          64
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "self_cpu_time_total_us": 133.64400000000023,
+      "cpu_time_total_us": 306.89199999999255,
+      "self_device_time_total_us": 70.94399999998859,
+      "device_time_total_us": 70.94399999998859,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 20480
+    },
+    {
+      "name": "aten::_flash_attention_forward",
+      "count": 8,
+      "input_shapes": [
+        [
+          1,
+          1,
+          8,
+          64
+        ],
+        [
+          1,
+          132,
+          8,
+          64
+        ],
+        [
+          1,
+          132,
+          8,
+          64
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "self_cpu_time_total_us": 68.68500000002678,
+      "cpu_time_total_us": 245.77900000000955,
+      "self_device_time_total_us": 70.85000000000582,
+      "device_time_total_us": 70.85000000000582,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 20480
+    },
+    {
+      "name": "aten::_flash_attention_forward",
+      "count": 8,
+      "input_shapes": [
+        [
+          1,
+          1,
+          8,
+          64
+        ],
+        [
+          1,
+          130,
+          8,
+          64
+        ],
+        [
+          1,
+          130,
+          8,
+          64
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "self_cpu_time_total_us": 64.32099999999627,
+      "cpu_time_total_us": 233.8859999999986,
+      "self_device_time_total_us": 70.846000000005,
+      "device_time_total_us": 70.846000000005,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 20480
+    },
+    {
+      "name": "nanoinfer::swiglu",
+      "count": 64,
+      "input_shapes": [
+        [
+          1,
+          1,
+          1408
+        ],
+        [
+          1,
+          1,
+          1408
+        ]
+      ],
+      "self_cpu_time_total_us": 258.6679999998596,
+      "cpu_time_total_us": 810.9339999999065,
+      "self_device_time_total_us": 59.42700000005425,
+      "device_time_total_us": 59.42700000005425,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 196608
+    },
+    {
+      "name": "(anonymous namespace)::swiglu_fp16_kernel(__half const*, __half const*, __half*, long, long, long, long)",
+      "count": 64,
+      "input_shapes": [],
+      "self_cpu_time_total_us": 0.0,
+      "cpu_time_total_us": 0.0,
+      "self_device_time_total_us": 59.42700000005425,
+      "device_time_total_us": 59.42700000005425,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "Lazy Function Loading",
+      "count": 4,
+      "input_shapes": [],
+      "self_cpu_time_total_us": 157.0280000000057,
+      "cpu_time_total_us": 157.0280000000057,
+      "self_device_time_total_us": 38.335000000020955,
+      "device_time_total_us": 38.335000000020955,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "aten::argmax",
+      "count": 8,
+      "input_shapes": [
+        [
+          1,
+          6400
+        ],
+        [],
+        []
+      ],
+      "self_cpu_time_total_us": 92.79699999996228,
+      "cpu_time_total_us": 152.725999999966,
+      "self_device_time_total_us": 24.12800000004063,
+      "device_time_total_us": 24.12800000004063,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 4096,
+      "device_memory_usage": 4096
+    },
+    {
+      "name": "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<c10::Half, at::native::ArgMaxOps<float>, unsigned int, long, 4, 4> >(at::native::ReduceOp<c10::Half, at::native::ArgMaxOps<float>, unsigned int, long, 4, 4>)",
+      "count": 8,
+      "input_shapes": [],
+      "self_cpu_time_total_us": 0.0,
+      "cpu_time_total_us": 0.0,
+      "self_device_time_total_us": 24.12800000004063,
+      "device_time_total_us": 24.12800000004063,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "Runtime Triggered Module Loading",
+      "count": 2,
+      "input_shapes": [],
+      "self_cpu_time_total_us": 26782.674,
+      "cpu_time_total_us": 26782.674,
+      "self_device_time_total_us": 20.096000000019558,
+      "device_time_total_us": 20.096000000019558,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "nanoinfer::rmsnorm",
+      "count": 8,
+      "input_shapes": [
+        [
+          1,
+          1,
+          512
+        ],
+        [
+          512
+        ],
+        []
+      ],
+      "self_cpu_time_total_us": 41.37900000002992,
+      "cpu_time_total_us": 136.01900000001478,
+      "self_device_time_total_us": 14.527000000016415,
+      "device_time_total_us": 14.527000000016415,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 8192
+    },
+    {
+      "name": "(anonymous namespace)::rmsnorm_fp16_kernel(__half const*, __half const*, __half*, long, float)",
+      "count": 8,
+      "input_shapes": [],
+      "self_cpu_time_total_us": 0.0,
+      "cpu_time_total_us": 0.0,
+      "self_device_time_total_us": 14.527000000016415,
+      "device_time_total_us": 14.527000000016415,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "aten::index_select",
+      "count": 8,
+      "input_shapes": [
+        [
+          6400,
+          512
+        ],
+        [],
+        [
+          1
+        ]
+      ],
+      "self_cpu_time_total_us": 59692.745,
+      "cpu_time_total_us": 80730.64700000008,
+      "self_device_time_total_us": 8.830999999991036,
+      "device_time_total_us": 12.028999999994994,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 8192
+    },
+    {
+      "name": "void at::native::(anonymous namespace)::indexSelectSmallIndex<c10::Half, long, unsigned int, 2, 2, -2>(at::cuda::detail::TensorInfo<c10::Half, unsigned int>, at::cuda::detail::TensorInfo<c10::Half const, unsigned int>, at::cuda::detail::TensorInfo<long const, unsigned int>, int, int, unsigned int, long)",
+      "count": 8,
+      "input_shapes": [],
+      "self_cpu_time_total_us": 0.0,
+      "cpu_time_total_us": 0.0,
+      "self_device_time_total_us": 8.830999999991036,
+      "device_time_total_us": 8.830999999991036,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "Activity Buffer Request",
+      "count": 1,
+      "input_shapes": [],
+      "self_cpu_time_total_us": 1561.388,
+      "cpu_time_total_us": 1561.388,
+      "self_device_time_total_us": 1.599000000001979,
+      "device_time_total_us": 1.599000000001979,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "nanoinfer_decode_iteration",
+      "count": 8,
+      "input_shapes": [],
+      "self_cpu_time_total_us": 11209.019999999946,
+      "cpu_time_total_us": 143892.66400000002,
+      "self_device_time_total_us": 0.0,
+      "device_time_total_us": 3333.897000000041,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": -1400832,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "aten::narrow",
+      "count": 8,
+      "input_shapes": [
+        [
+          512
+        ],
+        [],
+        [],
+        []
+      ],
+      "self_cpu_time_total_us": 354.2930000000142,
+      "cpu_time_total_us": 393.1700000000212,
+      "self_device_time_total_us": 0.0,
+      "device_time_total_us": 0.0,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "aten::slice",
+      "count": 8,
+      "input_shapes": [
+        [
+          512
+        ],
+        [],
+        [],
+        [],
+        []
+      ],
+      "self_cpu_time_total_us": 30.57999999999538,
+      "cpu_time_total_us": 38.877000000007,
+      "self_device_time_total_us": 0.0,
+      "device_time_total_us": 0.0,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "aten::as_strided",
+      "count": 8,
+      "input_shapes": [
+        [
+          512
+        ],
+        [],
+        [],
+        []
+      ],
+      "self_cpu_time_total_us": 8.297000000011622,
+      "cpu_time_total_us": 8.297000000011622,
+      "self_device_time_total_us": 0.0,
+      "device_time_total_us": 0.0,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "aten::expand",
+      "count": 8,
+      "input_shapes": [
+        [
+          1
+        ],
+        [],
+        []
+      ],
+      "self_cpu_time_total_us": 16.26799999997729,
+      "cpu_time_total_us": 18.7719999999797,
+      "self_device_time_total_us": 0.0,
+      "device_time_total_us": 0.0,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "aten::as_strided",
+      "count": 16,
+      "input_shapes": [
+        [
+          1
+        ],
+        [],
+        [],
+        []
+      ],
+      "self_cpu_time_total_us": 6.743999999987182,
+      "cpu_time_total_us": 6.743999999987182,
+      "self_device_time_total_us": 0.0,
+      "device_time_total_us": 0.0,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "aten::narrow",
+      "count": 8,
+      "input_shapes": [
+        [
+          1
+        ],
+        [],
+        [],
+        []
+      ],
+      "self_cpu_time_total_us": 9.096000000023423,
+      "cpu_time_total_us": 20.754999999974643,
+      "self_device_time_total_us": 0.0,
+      "device_time_total_us": 0.0,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    },
+    {
+      "name": "aten::slice",
+      "count": 8,
+      "input_shapes": [
+        [
+          1
+        ],
+        [],
+        [],
+        [],
+        []
+      ],
+      "self_cpu_time_total_us": 7.418999999966445,
+      "cpu_time_total_us": 11.65899999995122,
+      "self_device_time_total_us": 0.0,
+      "device_time_total_us": 0.0,
+      "self_cpu_memory_usage": 0,
+      "self_device_memory_usage": 0,
+      "device_memory_usage": 0
+    }
+  ]
+}

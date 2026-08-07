@@ -1,0 +1,48 @@
+{
+  "date": "2026-08-07",
+  "device": "NVIDIA GeForce RTX 5060",
+  "main_workload": "8-layer C512 FP16 SDPA B1 P128 O32",
+  "initial_cached": {
+    "tpot_p50_ms": 7.19965,
+    "throughput_p50_tokens_per_second": 138.01,
+    "peak_transient_memory_bytes": 7209984
+  },
+  "final_cached": {
+    "artifact": "b1_p128_o32_deferred_residual_on_v1_repeat20.json",
+    "ttft_p50_ms": 1.837444,
+    "tpot_p50_ms": 1.466813,
+    "throughput_p50_tokens_per_second": 669.6551445282304,
+    "peak_transient_memory_bytes": 2424832
+  },
+  "final_vs_initial_percent": {
+    "tpot_p50": -79.62660684894405,
+    "throughput_p50": 385.22219007914674,
+    "peak_transient_memory": -66.36841357761682
+  },
+  "validation": {
+    "full_tests_normal": "73/73 passed",
+    "full_tests_cuda_launch_blocking": "73/73 passed",
+    "compute_sanitizer_memcheck": "21/21 operator tests passed; ERROR SUMMARY: 0 errors",
+    "shape_sweep_cases": 6,
+    "shape_sweep_cached_speedup_vs_full_prefix_range": [3.072277317491776, 3.6456405633473543]
+  },
+  "retained_optimizations": [
+    "contiguous-slot zero-copy KV cache reads",
+    "fused RoPE plus KV append",
+    "trusted internal decode token validation",
+    "fused RMSNorm",
+    "structural cached SDPA mask fast paths",
+    "zero-copy position metadata",
+    "fused SwiGLU",
+    "fused residual Add plus RMSNorm",
+    "cross-layer deferred residual scheduling"
+  ],
+  "remaining_cuda_hotspots_percent": {
+    "gemv_gemm": 69.11,
+    "flash_attention": 17.40,
+    "add_rmsnorm": 6.97,
+    "rope_kv_append": 3.26,
+    "swiglu": 1.82,
+    "standalone_rmsnorm": 0.44
+  }
+}
