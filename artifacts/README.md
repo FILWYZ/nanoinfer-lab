@@ -16,6 +16,13 @@ with the commands in [VALIDATION.md](../docs/VALIDATION.md).
 | `day07_rmsnorm/deferred_residual_v1_profile_summary.json` | Final Decode hotspot summary |
 | `day07_rmsnorm/*_microbenchmark_v1.json` | Fused operator microbenchmarks |
 | `day07_final_shape_sweep/shape_sweep_summary.json` | Six B/P Cached vs Full-Prefix cases |
+| `hf_qwen25_validation.json` | Qwen2.5-0.5B BF16 Transformers Oracle |
+| `hf_qwen25_validation_fp32.json` | Qwen2.5-0.5B FP32 correctness Oracle |
+| `hf_qwen3_validation.json` | Qwen3-0.6B BF16 Transformers Oracle |
+| `hf_qwen3_validation_fp32.json` | Qwen3-0.6B FP32 correctness Oracle |
+
+Asset hashes, environment and interpretation for the four real-model reports are
+documented in [HF_QWEN_VALIDATION.md](../docs/HF_QWEN_VALIDATION.md).
 
 ## Interpretation rules
 

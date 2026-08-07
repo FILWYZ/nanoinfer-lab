@@ -71,10 +71,24 @@ class ModelConfig:
     rms_norm_eps: float = 1e-6
     tie_word_embeddings: bool = True
     dropout: float = 0.0
+    attention_head_dim: int | None = None
+    attention_bias: bool = False
+    qk_norm: bool = False
+    rope_style: str = "interleaved"
 
     @property
     def head_dim(self) -> int:
+        if self.attention_head_dim is not None:
+            return self.attention_head_dim
         return self.hidden_size // self.num_attention_heads
+
+    @property
+    def query_projection_size(self) -> int:
+        return self.num_attention_heads * self.head_dim
+
+    @property
+    def key_value_projection_size(self) -> int:
+        return self.num_key_value_heads * self.head_dim
 
     @classmethod
     def from_dict_strict(cls, values: Mapping[str, Any]) -> ModelConfig:
@@ -141,7 +155,10 @@ class ModelConfig:
             "max_position_embeddings",
         ):
             _validate_positive_int(name, getattr(self, name))
-        if self.hidden_size % self.num_attention_heads != 0:
+        if (
+            self.attention_head_dim is None
+            and self.hidden_size % self.num_attention_heads != 0
+        ):
             raise ValueError(
                 "hidden_size must be divisible by num_attention_heads, "
                 f"got C={self.hidden_size}, Hq={self.num_attention_heads}"
@@ -152,6 +169,8 @@ class ModelConfig:
                 f"got Hq={self.num_attention_heads}, "
                 f"Hkv={self.num_key_value_heads}"
             )
+        if self.attention_head_dim is not None:
+            _validate_positive_int("attention_head_dim", self.attention_head_dim)
         if self.head_dim % 2 != 0:
             raise ValueError(f"head_dim must be even for RoPE, got {self.head_dim}")
         _validate_positive_real("rope_theta", self.rope_theta)
@@ -164,6 +183,12 @@ class ModelConfig:
             raise TypeError("dropout must be a real number")
         if not math.isfinite(float(self.dropout)) or not 0.0 <= self.dropout < 1.0:
             raise ValueError("dropout must satisfy 0 <= dropout < 1")
+        if type(self.attention_bias) is not bool:
+            raise TypeError("attention_bias must be a bool")
+        if type(self.qk_norm) is not bool:
+            raise TypeError("qk_norm must be a bool")
+        if self.rope_style not in {"interleaved", "half"}:
+            raise ValueError("rope_style must be 'interleaved' or 'half'")
 
 
 @dataclass(frozen=True)
@@ -231,20 +256,14 @@ class NanoInferConfig:
         errors: list[str] = []
         model = self.model
         runtime = self.runtime
-        if model.num_attention_heads != model.num_key_value_heads:
-            errors.append(
-                "P0 supports MHA only: "
-                f"got Hq={model.num_attention_heads}, "
-                f"Hkv={model.num_key_value_heads}"
-            )
         if float(model.dropout) != 0.0:
             errors.append(
                 f"inference-only P0 requires dropout=0.0, got {model.dropout}"
             )
 
         allowed_dtypes = {
-            "cpu": {"float32"},
-            "cuda": {"float32", "float16"},
+            "cpu": {"float32", "bfloat16"},
+            "cuda": {"float32", "float16", "bfloat16"},
         }
         allowed_backends = {
             "cpu": {"eager", "sdpa"},

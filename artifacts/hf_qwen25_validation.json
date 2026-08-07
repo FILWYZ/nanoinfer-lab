@@ -1,0 +1,36 @@
+{
+  "model_type": "qwen2",
+  "architectures": [
+    "Qwen2ForCausalLM"
+  ],
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "prompt_tokens": 6,
+  "loaded_tensors": 171,
+  "tolerances": {
+    "max_abs_error": 0.5,
+    "mean_abs_error": 0.05
+  },
+  "prefill_vs_transformers": {
+    "max_abs_error": 0.25,
+    "mean_abs_error": 0.03696347028017044
+  },
+  "prefill_argmax_equal": true,
+  "cached_prefill_vs_full": {
+    "max_abs_error": 0.0,
+    "mean_abs_error": 0.0
+  },
+  "cached_decode_vs_full": {
+    "max_abs_error": 0.1875,
+    "mean_abs_error": 0.030801748856902122
+  },
+  "decode_vs_transformers": {
+    "max_abs_error": 0.1953125,
+    "mean_abs_error": 0.0314515121281147
+  },
+  "decode_argmax_equal": true,
+  "numerical_contract_passed": true,
+  "passed": true,
+  "next_token_id": 82707,
+  "next_token_text": "KV"
+}

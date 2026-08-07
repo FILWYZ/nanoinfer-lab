@@ -64,17 +64,32 @@ class CausalSelfAttention(nn.Module):
         super().__init__()
         self.hidden_size = config.hidden_size
         self.num_heads = config.num_attention_heads
+        self.num_kv_heads = config.num_key_value_heads
         self.head_dim = config.head_dim
+        self.query_projection_size = config.query_projection_size
+        self.key_value_projection_size = config.key_value_projection_size
+        self.num_key_value_groups = self.num_heads // self.num_kv_heads
+        self.rope_style = config.rope_style
         self.max_position_embeddings = config.max_position_embeddings
         self.qkv_proj = nn.Linear(
             config.hidden_size,
-            3 * config.hidden_size,
-            bias=False,
+            self.query_projection_size + 2 * self.key_value_projection_size,
+            bias=config.attention_bias,
         )
         self.output_proj = nn.Linear(
-            config.hidden_size,
+            self.query_projection_size,
             config.hidden_size,
             bias=False,
+        )
+        self.query_norm = (
+            RMSNorm(config.head_dim, config.rms_norm_eps)
+            if config.qk_norm
+            else None
+        )
+        self.key_norm = (
+            RMSNorm(config.head_dim, config.rms_norm_eps)
+            if config.qk_norm
+            else None
         )
         cos_cache, sin_cache = build_rope_cache(
             config.max_position_embeddings,
@@ -84,16 +99,27 @@ class CausalSelfAttention(nn.Module):
         self.register_buffer("cos_cache", cos_cache, persistent=False)
         self.register_buffer("sin_cache", sin_cache, persistent=False)
 
-    def _split_heads(self, values: torch.Tensor) -> torch.Tensor:
-        batch_size, sequence_length, hidden_size = values.shape
-        if hidden_size != self.hidden_size:
-            raise RuntimeError("projection produced an invalid hidden dimension")
+    def _split_heads(
+        self,
+        values: torch.Tensor,
+        num_heads: int,
+    ) -> torch.Tensor:
+        batch_size, sequence_length, projection_size = values.shape
+        if projection_size != num_heads * self.head_dim:
+            raise RuntimeError("projection produced an invalid head dimension")
         return values.reshape(
             batch_size,
             sequence_length,
-            self.num_heads,
+            num_heads,
             self.head_dim,
         ).transpose(1, 2)
+
+    def _expand_kv_heads(self, values: torch.Tensor) -> torch.Tensor:
+        if values.shape[1] != self.num_kv_heads:
+            raise RuntimeError("K/V tensor has an invalid head count")
+        if self.num_key_value_groups == 1:
+            return values
+        return values.repeat_interleave(self.num_key_value_groups, dim=1)
 
     def _merge_heads(self, values: torch.Tensor) -> torch.Tensor:
         batch_size, heads, sequence_length, head_dim = values.shape
@@ -102,7 +128,7 @@ class CausalSelfAttention(nn.Module):
         return values.transpose(1, 2).contiguous().view(
             batch_size,
             sequence_length,
-            self.hidden_size,
+            self.query_projection_size,
         )
 
     def _eager_attention(
@@ -111,6 +137,8 @@ class CausalSelfAttention(nn.Module):
         keys: torch.Tensor,
         values: torch.Tensor,
     ) -> torch.Tensor:
+        keys = self._expand_kv_heads(keys)
+        values = self._expand_kv_heads(values)
         input_dtype = queries.dtype
         compute_dtype = (
             torch.float32
@@ -145,6 +173,8 @@ class CausalSelfAttention(nn.Module):
         *,
         implementation: str,
     ) -> torch.Tensor:
+        keys = self._expand_kv_heads(keys)
+        values = self._expand_kv_heads(values)
         if implementation == "sdpa" and _CACHED_SDPA_MASK_FAST_PATH_ENABLED:
             query_length = queries.shape[-2]
             key_length = keys.shape[-2]
@@ -216,24 +246,36 @@ class CausalSelfAttention(nn.Module):
         if implementation not in {"eager", "sdpa"}:
             raise ValueError("implementation must be 'eager' or 'sdpa'")
 
-        queries, keys, values = self.qkv_proj(inputs).chunk(3, dim=-1)
-        queries = self._split_heads(queries)
-        keys = self._split_heads(keys)
-        values = self._split_heads(values)
+        queries, keys, values = self.qkv_proj(inputs).split(
+            (
+                self.query_projection_size,
+                self.key_value_projection_size,
+                self.key_value_projection_size,
+            ),
+            dim=-1,
+        )
+        queries = self._split_heads(queries, self.num_heads)
+        keys = self._split_heads(keys, self.num_kv_heads)
+        values = self._split_heads(values, self.num_kv_heads)
+        if self.query_norm is not None:
+            queries = self.query_norm(queries)
+        if self.key_norm is not None:
+            keys = self.key_norm(keys)
         queries, keys = apply_rope(
             queries,
             keys,
             self.cos_cache,
             self.sin_cache,
             position_ids,
+            style=self.rope_style,
         )
         if implementation == "eager":
             context = self._eager_attention(queries, keys, values)
         else:
             context = F.scaled_dot_product_attention(
                 queries,
-                keys,
-                values,
+                self._expand_kv_heads(keys),
+                self._expand_kv_heads(values),
                 dropout_p=0.0,
                 is_causal=True,
             )
@@ -264,10 +306,21 @@ class CausalSelfAttention(nn.Module):
         if len(slot_ids) != batch_size:
             raise ValueError("one cache slot is required per batch row")
 
-        queries, new_keys, new_values = self.qkv_proj(inputs).chunk(3, dim=-1)
-        queries = self._split_heads(queries)
-        new_keys = self._split_heads(new_keys)
-        new_values = self._split_heads(new_values)
+        queries, new_keys, new_values = self.qkv_proj(inputs).split(
+            (
+                self.query_projection_size,
+                self.key_value_projection_size,
+                self.key_value_projection_size,
+            ),
+            dim=-1,
+        )
+        queries = self._split_heads(queries, self.num_heads)
+        new_keys = self._split_heads(new_keys, self.num_kv_heads)
+        new_values = self._split_heads(new_values, self.num_kv_heads)
+        if self.query_norm is not None:
+            queries = self.query_norm(queries)
+        if self.key_norm is not None:
+            new_keys = self.key_norm(new_keys)
         key_cache, value_cache = cache.layer_storage(layer_index)
         queries = rope_kv_append(
             queries,
@@ -281,6 +334,7 @@ class CausalSelfAttention(nn.Module):
             slot_ids,
             start=past_length,
             slot_indices=slot_indices,
+            rope_style=self.rope_style,
         )
         all_keys, all_values = cache.read_staged_layer(
             layer_index,

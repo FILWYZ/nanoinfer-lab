@@ -1,4 +1,4 @@
-"""Canonical MiniMind adapter and transactional strict weight loader."""
+"""Canonical checkpoint adapters and transactional strict weight loader."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from typing import Mapping
 
 import torch
 
+from .config import ModelConfig
 from .model import NanoInferModel
 
 
@@ -143,6 +144,134 @@ def adapt_minimind_state_dict(
     )
 
 
+def adapt_hf_state_dict(
+    external_state: Mapping[str, torch.Tensor],
+    *,
+    config: ModelConfig,
+) -> AdaptedWeights:
+    """Adapt Llama/Qwen HF names and fuse their split QKV/SwiGLU weights."""
+
+    if not isinstance(external_state, Mapping):
+        raise TypeError("external_state must be a mapping")
+    if not isinstance(config, ModelConfig):
+        raise TypeError("config must be a ModelConfig")
+    config.validate_structure()
+    for name, tensor in external_state.items():
+        if not isinstance(name, str) or not isinstance(tensor, torch.Tensor):
+            raise TypeError("HF state must map string names to torch.Tensor values")
+
+    canonical: dict[str, torch.Tensor] = {}
+    consumed: set[str] = set()
+    collisions: list[str] = []
+    transforms: list[str] = []
+
+    def rename(external_name: str, canonical_name: str) -> None:
+        if external_name not in external_state:
+            return
+        if canonical_name in canonical:
+            collisions.append(
+                f"{external_name!r} maps to occupied key {canonical_name!r}"
+            )
+            return
+        canonical[canonical_name] = external_state[external_name]
+        consumed.add(external_name)
+        transforms.append(f"rename {external_name} -> {canonical_name}")
+
+    def concatenate(external_names: tuple[str, ...], canonical_name: str) -> None:
+        present = tuple(name for name in external_names if name in external_state)
+        if not present:
+            return
+        if present != external_names:
+            missing = tuple(name for name in external_names if name not in present)
+            transforms.append(
+                f"incomplete concat {canonical_name}: missing={list(missing)}"
+            )
+            return
+        if canonical_name in canonical:
+            collisions.append(f"concat maps to occupied key {canonical_name!r}")
+            return
+        tensors = tuple(external_state[name] for name in external_names)
+        try:
+            canonical[canonical_name] = torch.cat(tensors, dim=0)
+        except RuntimeError as error:
+            raise ValueError(
+                f"cannot concatenate {external_names} into {canonical_name}: {error}"
+            ) from error
+        consumed.update(external_names)
+        transforms.append(
+            f"concat {', '.join(external_names)} -> {canonical_name}"
+        )
+
+    rename("model.embed_tokens.weight", "token_embedding.weight")
+    rename("model.norm.weight", "final_norm.weight")
+    rename("lm_head.weight", "lm_head.weight")
+    if config.tie_word_embeddings and "lm_head.weight" not in external_state:
+        embedding = external_state.get("model.embed_tokens.weight")
+        if embedding is not None:
+            canonical["lm_head.weight"] = embedding
+            transforms.append("tie model.embed_tokens.weight -> lm_head.weight")
+
+    for layer_index in range(config.num_hidden_layers):
+        external_prefix = f"model.layers.{layer_index}"
+        canonical_prefix = f"layers.{layer_index}"
+        rename(
+            f"{external_prefix}.input_layernorm.weight",
+            f"{canonical_prefix}.attention_norm.weight",
+        )
+        rename(
+            f"{external_prefix}.post_attention_layernorm.weight",
+            f"{canonical_prefix}.mlp_norm.weight",
+        )
+        rename(
+            f"{external_prefix}.self_attn.o_proj.weight",
+            f"{canonical_prefix}.attention.output_proj.weight",
+        )
+        rename(
+            f"{external_prefix}.mlp.down_proj.weight",
+            f"{canonical_prefix}.mlp.down_proj.weight",
+        )
+        concatenate(
+            tuple(
+                f"{external_prefix}.self_attn.{name}_proj.weight"
+                for name in ("q", "k", "v")
+            ),
+            f"{canonical_prefix}.attention.qkv_proj.weight",
+        )
+        if config.attention_bias:
+            concatenate(
+                tuple(
+                    f"{external_prefix}.self_attn.{name}_proj.bias"
+                    for name in ("q", "k", "v")
+                ),
+                f"{canonical_prefix}.attention.qkv_proj.bias",
+            )
+        concatenate(
+            (
+                f"{external_prefix}.mlp.gate_proj.weight",
+                f"{external_prefix}.mlp.up_proj.weight",
+            ),
+            f"{canonical_prefix}.mlp.gate_up_proj.weight",
+        )
+        if config.qk_norm:
+            rename(
+                f"{external_prefix}.self_attn.q_norm.weight",
+                f"{canonical_prefix}.attention.query_norm.weight",
+            )
+            rename(
+                f"{external_prefix}.self_attn.k_norm.weight",
+                f"{canonical_prefix}.attention.key_norm.weight",
+            )
+
+    unexpected = tuple(sorted(set(external_state) - consumed))
+    return AdaptedWeights(
+        tensors=canonical,
+        consumed_external=tuple(sorted(consumed)),
+        unexpected_external=unexpected,
+        collisions=tuple(collisions),
+        transforms=tuple(transforms),
+    )
+
+
 def load_canonical_weights_strict(
     model: NanoInferModel,
     adapted: AdaptedWeights,
@@ -257,6 +386,20 @@ def load_minimind_weights_strict(
         external_state,
         num_layers=model.config.num_hidden_layers,
     )
+    return load_canonical_weights_strict(
+        model,
+        adapted,
+        allow_floating_dtype_conversion=allow_floating_dtype_conversion,
+    )
+
+
+def load_hf_weights_strict(
+    model: NanoInferModel,
+    external_state: Mapping[str, torch.Tensor],
+    *,
+    allow_floating_dtype_conversion: bool = False,
+) -> LoadReport:
+    adapted = adapt_hf_state_dict(external_state, config=model.config)
     return load_canonical_weights_strict(
         model,
         adapted,

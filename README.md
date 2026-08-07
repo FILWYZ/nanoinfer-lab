@@ -8,8 +8,13 @@
 ## 一分钟了解项目
 
 NanoInfer 从独立 PyTorch Reference Model 出发，完成了严格权重加载、Full-Prefix、
-Prefill、单 token Decode、固定槽位连续 KV Cache 和 Greedy Generation，并使用四类
+Prefill、单 token Decode、固定槽位连续 KV Cache 和可配置 Sampling，并使用四类
 自定义 CUDA 融合算子优化 FP16 Cached Decode。
+
+当前正在推进下一代 Runtime 主线：Hugging Face `config.json` / safetensors /
+tokenizer、Llama/Qwen Adapter、GQA/MQA、显式 head dimension、Q/K Norm、HF RoPE
+与 BF16。执行顺序与完成门禁见 [ROADMAP.md](./docs/ROADMAP.md)，教学与个人验收顺序
+见 [LEARNING_PLAN.md](./docs/LEARNING_PLAN.md)。
 
 主负载：RTX 5060、L8/C512/I1408/H8、FP16 SDPA、B1/P128/O32。
 
@@ -43,12 +48,17 @@ Prefill、单 token Decode、固定槽位连续 KV Cache 和 Greedy Generation�
 
 - immutable `ModelConfig` / `RuntimeConfig` 与支持矩阵；
 - explicit MiniMind-to-canonical weight adapter；
+- explicit Hugging Face Llama/Qwen-to-canonical weight adapter；
+- HF config、单文件/分片 safetensors 和 tokenizer 接口；
 - transactional Strict Loader：key、shape、dtype、tie、collision；
 - PyTorch Reference Model：RMSNorm、RoPE、MHA、SwiGLU；
+- GQA/MQA、QKV bias、显式 head dimension、Q/K Norm 与两类 RoPE layout；
 - Full-Prefix、Prefill、单 token Decode；
 - `[layers, slots, Hkv, Tmax, head_dim]` 连续 K/V storage；
 - slot lease/release、容量检查、逻辑长度与 staged append；
 - EOS、PAD、最大新 token、finish reason 与异常回收。
+- Greedy、Temperature、Top-K、Top-P、Repetition Penalty、多 EOS、Stop token
+  sequence 与可复现随机种子。
 
 ### CUDA fast paths
 
@@ -112,6 +122,22 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 未设置 `MINIMINDLAB_ROOT` 时，3 个 MiniMind 集成测试模块会明确显示为 skipped；
 Config、Loader、Cache、Benchmark、Comparison 等自包含测试仍会运行。
+
+安装 HF 可选依赖：
+
+```bash
+python -m pip install -e '.[hf]'
+```
+
+使用已下载到本地的 Qwen/Llama 目录运行 Transformers Oracle：
+
+```bash
+PYTHONPATH=src python scripts/run_hf_validation.py \
+  --model-path /path/to/Qwen2.5-0.5B \
+  --device cuda:0 \
+  --dtype bfloat16 \
+  --output artifacts/hf_qwen25_validation.json
+```
 
 ### 3. 构建 CUDA Extension
 
@@ -179,16 +205,21 @@ NanoInfer/
 - [性能优化与实测](./docs/PERFORMANCE.md)
 - [验证与复现](./docs/VALIDATION.md)
 - [完整技术报告](./docs/TECHNICAL_REPORT.zh-CN.md)
+- [HF/Qwen 真实模型验证](./docs/HF_QWEN_VALIDATION.md)
+- [后续工程 Roadmap](./docs/ROADMAP.md)
+- [模块化学习计划](./docs/LEARNING_PLAN.md)
 - [结构化优化汇总](./artifacts/day07_rmsnorm/optimization_summary.json)
 - [最终 Shape Sweep](./artifacts/day07_final_shape_sweep/shape_sweep_summary.json)
 
 ## 当前边界
 
-- 单 GPU，P0 仅支持 MHA，即 `Hq == Hkv`；
+- 单 GPU；GQA/MQA 已进入 Reference 路径，现有 RoPE+KV CUDA 融合算子仍只加速
+  interleaved-RoPE MHA/FP16，HF GQA/BF16 走可审计 fallback；
 - Cached batch 要求所有 slot 逻辑长度相同；
 - 尚无 Paged KV Cache、mixed-length batching、Scheduler 或网络 API；
-- 尚无 GQA/MQA、量化、CUDA Graph 或多 GPU；
+- 尚无 Paged KV、Continuous Batching、量化、CUDA Graph 或多 GPU；
 - CUDA 快路径面向 contiguous FP16，其余情况走 Reference fallback；
 - 基准使用 synthetic token IDs，不包含 tokenizer、网络与排队时间；
+- 真实 Qwen 的 Transformers 数值报告是 HF 接入阶段的完成门禁；在 Artifact 生成前
+  不宣称两款目标 checkpoint 已完成端到端验证；
 - 本项目展示推理执行链和性能工程，不宣称为生产级服务引擎。
-

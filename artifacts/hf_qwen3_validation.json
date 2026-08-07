@@ -1,0 +1,36 @@
+{
+  "model_type": "qwen3",
+  "architectures": [
+    "Qwen3ForCausalLM"
+  ],
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "prompt_tokens": 6,
+  "loaded_tensors": 227,
+  "tolerances": {
+    "max_abs_error": 0.5,
+    "mean_abs_error": 0.05
+  },
+  "prefill_vs_transformers": {
+    "max_abs_error": 0.25,
+    "mean_abs_error": 0.04150136187672615
+  },
+  "prefill_argmax_equal": true,
+  "cached_prefill_vs_full": {
+    "max_abs_error": 0.0,
+    "mean_abs_error": 0.0
+  },
+  "cached_decode_vs_full": {
+    "max_abs_error": 0.15625,
+    "mean_abs_error": 0.02586459182202816
+  },
+  "decode_vs_transformers": {
+    "max_abs_error": 0.2578125,
+    "mean_abs_error": 0.04909054562449455
+  },
+  "decode_argmax_equal": true,
+  "numerical_contract_passed": true,
+  "passed": true,
+  "next_token_id": 4710,
+  "next_token_text": " \n\n"
+}

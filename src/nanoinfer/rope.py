@@ -23,6 +23,8 @@ def apply_rope(
     cos_cache: torch.Tensor,
     sin_cache: torch.Tensor,
     position_ids: torch.Tensor | None,
+    *,
+    style: str = "interleaved",
 ) -> tuple[torch.Tensor, torch.Tensor]:
     batch_size, _, sequence_length, head_dim = queries.shape
     if keys.shape[0] != batch_size or keys.shape[-2:] != (
@@ -70,12 +72,24 @@ def apply_rope(
     selected_cos = selected_cos.to(dtype=compute_dtype)
     selected_sin = selected_sin.to(dtype=compute_dtype)
 
+    if style not in {"interleaved", "half"}:
+        raise ValueError("RoPE style must be 'interleaved' or 'half'")
+
     def rotate(values: torch.Tensor) -> torch.Tensor:
         values = values.to(dtype=compute_dtype)
-        even = values[..., 0::2]
-        odd = values[..., 1::2]
-        rotated_even = even * selected_cos - odd * selected_sin
-        rotated_odd = even * selected_sin + odd * selected_cos
-        return torch.stack((rotated_even, rotated_odd), dim=-1).flatten(-2)
+        if style == "interleaved":
+            first = values[..., 0::2]
+            second = values[..., 1::2]
+            rotated_first = first * selected_cos - second * selected_sin
+            rotated_second = first * selected_sin + second * selected_cos
+            return torch.stack(
+                (rotated_first, rotated_second),
+                dim=-1,
+            ).flatten(-2)
+        first, second = values.chunk(2, dim=-1)
+        repeated_cos = torch.cat((selected_cos, selected_cos), dim=-1)
+        repeated_sin = torch.cat((selected_sin, selected_sin), dim=-1)
+        rotated_half = torch.cat((-second, first), dim=-1)
+        return values * repeated_cos + rotated_half * repeated_sin
 
     return rotate(queries).to(input_dtype), rotate(keys).to(input_dtype)

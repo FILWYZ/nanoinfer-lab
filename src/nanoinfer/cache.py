@@ -27,8 +27,6 @@ class KVCacheStorage:
         device: torch.device,
         dtype: torch.dtype,
     ) -> None:
-        if model_config.num_attention_heads != model_config.num_key_value_heads:
-            raise ValueError("P0 KV cache supports MHA only")
         self.num_layers = model_config.num_hidden_layers
         self.num_slots = runtime_config.max_batch_size
         self.num_kv_heads = model_config.num_key_value_heads

@@ -64,6 +64,7 @@ def torch_dtype_from_name(name: str) -> torch.dtype:
     mapping = {
         "float32": torch.float32,
         "float16": torch.float16,
+        "bfloat16": torch.bfloat16,
     }
     try:
         return mapping[name]

@@ -55,15 +55,26 @@ class ConfigTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "head_dim"):
             valid_model(hidden_size=12, num_attention_heads=4).validate_structure()
 
-    def test_gqa_is_structurally_valid_but_rejected_by_p0(self) -> None:
+    def test_gqa_is_supported_by_startup_matrix(self) -> None:
         model = valid_model(
             hidden_size=32,
             num_attention_heads=8,
             num_key_value_heads=2,
         )
         model.validate_structure()
-        with self.assertRaisesRegex(UnsupportedConfigurationError, "MHA only"):
-            NanoInferConfig(model, valid_runtime()).validate_for_startup()
+        NanoInferConfig(model, valid_runtime()).validate_for_startup()
+
+    def test_explicit_attention_head_dim_supports_expanded_q_projection(self) -> None:
+        model = valid_model(
+            hidden_size=16,
+            num_attention_heads=4,
+            num_key_value_heads=2,
+            attention_head_dim=8,
+        )
+        model.validate_structure()
+        self.assertEqual(model.head_dim, 8)
+        self.assertEqual(model.query_projection_size, 32)
+        self.assertEqual(model.key_value_projection_size, 16)
 
     def test_runtime_cannot_exceed_model_position_capacity(self) -> None:
         with self.assertRaisesRegex(ValueError, "position capacity"):
@@ -85,6 +96,12 @@ class ConfigTest(unittest.TestCase):
                 valid_model(),
                 valid_runtime(dtype="float16"),
             ).validate_for_startup()
+
+    def test_cpu_bfloat16_is_supported(self) -> None:
+        NanoInferConfig(
+            valid_model(),
+            valid_runtime(dtype="bfloat16"),
+        ).validate_for_startup()
 
     def test_unknown_external_model_config_field_is_rejected(self) -> None:
         values = {

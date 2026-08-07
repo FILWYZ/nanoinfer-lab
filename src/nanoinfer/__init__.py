@@ -14,13 +14,27 @@ from .generation import (
     FinishReason,
     GenerationConfig,
     GenerationResult,
+    generate,
     greedy_generate,
+    sample_next_tokens,
+)
+from .huggingface import (
+    HFModelMetadata,
+    HFTokenizer,
+    HuggingFaceAssetError,
+    adapt_hf_config,
+    discover_safetensor_files,
+    load_hf_config,
+    load_hf_tokenizer,
+    load_safetensors_state_dict,
 )
 from .model import NanoInferModel
 from .weights import (
     LoadReport,
     WeightLoadError,
+    adapt_hf_state_dict,
     adapt_minimind_state_dict,
+    load_hf_weights_strict,
     load_minimind_weights_strict,
 )
 
@@ -33,6 +47,9 @@ __all__ = [
     "FinishReason",
     "GenerationConfig",
     "GenerationResult",
+    "HFModelMetadata",
+    "HFTokenizer",
+    "HuggingFaceAssetError",
     "KVCacheStorage",
     "LoadReport",
     "ModelConfig",
@@ -42,8 +59,17 @@ __all__ = [
     "RuntimeConfig",
     "UnsupportedConfigurationError",
     "WeightLoadError",
+    "adapt_hf_config",
+    "adapt_hf_state_dict",
     "adapt_minimind_state_dict",
     "compare_tensors",
+    "discover_safetensor_files",
+    "load_hf_config",
+    "load_hf_tokenizer",
+    "load_hf_weights_strict",
     "load_minimind_weights_strict",
+    "load_safetensors_state_dict",
+    "generate",
     "greedy_generate",
+    "sample_next_tokens",
 ]

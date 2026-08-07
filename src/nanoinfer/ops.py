@@ -295,6 +295,7 @@ def rope_kv_append_reference(
     slot_ids: tuple[int, ...],
     *,
     start: int,
+    rope_style: str = "interleaved",
 ) -> torch.Tensor:
     """Rotate Q/K and append rotated K plus V into one physical cache layer.
 
@@ -303,9 +304,15 @@ def rope_kv_append_reference(
     the caller commits only after every Transformer layer succeeds.
     """
 
-    if queries.ndim != 4 or keys.shape != queries.shape or values.shape != queries.shape:
-        raise ValueError("Q/K/V must share shape [B,H,T,D]")
-    batch_size, heads, sequence_length, head_dim = queries.shape
+    if queries.ndim != 4 or keys.ndim != 4 or values.shape != keys.shape:
+        raise ValueError("Q must be [B,Hq,T,D] and K/V must be [B,Hkv,T,D]")
+    batch_size, query_heads, sequence_length, head_dim = queries.shape
+    if keys.shape[0] != batch_size or keys.shape[2:] != (
+        sequence_length,
+        head_dim,
+    ):
+        raise ValueError("Q and K/V must agree in B, T, and D")
+    kv_heads = keys.shape[1]
     if len(slot_ids) != batch_size:
         raise ValueError("one slot id is required for every batch row")
     if len(set(slot_ids)) != len(slot_ids):
@@ -334,8 +341,10 @@ def rope_kv_append_reference(
     for slot_id in slot_ids:
         if type(slot_id) is not int or not 0 <= slot_id < key_cache.shape[0]:
             raise IndexError(f"cache slot out of range: {slot_id}")
-    if tuple(key_cache.shape[1::2]) != (heads, head_dim):
-        raise ValueError("layer cache head layout does not match Q/K/V")
+    if tuple(key_cache.shape[1::2]) != (kv_heads, head_dim):
+        raise ValueError("layer cache head layout does not match K/V")
+    if query_heads % kv_heads != 0:
+        raise ValueError("query head count must be divisible by K/V head count")
     end = start + sequence_length
     if end > key_cache.shape[2]:
         raise RuntimeError("KV append exceeds layer cache capacity")
@@ -362,6 +371,7 @@ def rope_kv_append_reference(
         cos_cache,
         sin_cache,
         position_ids,
+        style=rope_style,
     )
     first_slot = slot_ids[0]
     contiguous = slot_ids == tuple(range(first_slot, first_slot + batch_size))
@@ -401,6 +411,7 @@ def rope_kv_append(
     *,
     start: int,
     slot_indices: torch.Tensor | None = None,
+    rope_style: str = "interleaved",
 ) -> torch.Tensor:
     """Dispatch to fused FP16 CUDA or the auditable PyTorch reference."""
 
@@ -408,6 +419,8 @@ def rope_kv_append(
         _CUDA_EXTENSION_AVAILABLE
         and queries.device.type == "cuda"
         and queries.dtype == torch.float16
+        and queries.shape == keys.shape == values.shape
+        and rope_style == "interleaved"
     ):
         slot_tensor = slot_indices
         if slot_tensor is None:
@@ -439,4 +452,5 @@ def rope_kv_append(
         value_cache,
         slot_ids,
         start=start,
+        rope_style=rope_style,
     )
