@@ -43,6 +43,36 @@ def build_executor(
 
 
 class StaticPagedDecodeTest(unittest.TestCase):
+    def test_greedy_static_output_matches_logits_argmax(self) -> None:
+        torch.manual_seed(20260808)
+        logits_executor = build_executor(max_batch_size=2)
+        greedy_executor = build_executor(max_batch_size=2)
+        greedy_executor.model.load_state_dict(logits_executor.model.state_dict())
+        logits_slots = logits_executor.lease_slots(2)
+        greedy_slots = greedy_executor.lease_slots(2)
+        prompt = torch.tensor([[1, 2, 3], [4, 5, 6]])
+        logits_executor.prefill(prompt, logits_slots)
+        greedy_executor.prefill(prompt, greedy_slots)
+        logits_dispatcher = CUDAGraphDecodeDispatcher(
+            logits_executor,
+            batch_buckets=(1, 2),
+            context_buckets=(4, 8, 12),
+            mode="eager_static",
+        )
+        greedy_dispatcher = CUDAGraphDecodeDispatcher(
+            greedy_executor,
+            batch_buckets=(1, 2),
+            context_buckets=(4, 8, 12),
+            mode="eager_static",
+        )
+        inputs = torch.tensor([[7], [8]])
+        expected = logits_dispatcher.decode(inputs, logits_slots).last_logits.argmax(
+            dim=-1
+        )
+        actual = greedy_dispatcher.decode_token_ids(inputs, greedy_slots)
+        torch.testing.assert_close(actual, expected, atol=0, rtol=0)
+        self.assertEqual(greedy_executor.cache.snapshot(greedy_slots).lengths, (4, 4))
+
     def test_ragged_static_decode_matches_independent_reference_rows(self) -> None:
         torch.manual_seed(20260808)
         reference = build_executor(max_batch_size=2)
@@ -203,6 +233,42 @@ class StaticPagedDecodeTest(unittest.TestCase):
         result = engine.step()
         self.assertEqual(result.finished_request_ids, ("r1", "r2"))
         self.assertEqual(dispatcher.metrics().eager_static_calls, 1)
+
+    @unittest.skipUnless(torch.cuda.is_available(), "CUDA is required")
+    def test_cuda_graph_greedy_argmax_matches_logits_graph(self) -> None:
+        torch.manual_seed(20260808)
+        logits_executor = build_executor(
+            max_batch_size=2, device="cuda", dtype=torch.float16
+        )
+        greedy_executor = build_executor(
+            max_batch_size=2, device="cuda", dtype=torch.float16
+        )
+        greedy_executor.model.load_state_dict(logits_executor.model.state_dict())
+        logits_slots = logits_executor.lease_slots(2)
+        greedy_slots = greedy_executor.lease_slots(2)
+        prompt = torch.tensor([[1, 2, 3], [4, 5, 6]], device="cuda")
+        logits_executor.prefill(prompt, logits_slots)
+        greedy_executor.prefill(prompt, greedy_slots)
+        logits_dispatcher = CUDAGraphDecodeDispatcher(
+            logits_executor,
+            batch_buckets=(1, 2),
+            context_buckets=(4, 8, 12),
+            mode="cuda_graph",
+        )
+        greedy_dispatcher = CUDAGraphDecodeDispatcher(
+            greedy_executor,
+            batch_buckets=(1, 2),
+            context_buckets=(4, 8, 12),
+            mode="cuda_graph",
+        )
+        inputs = torch.tensor([[7], [8]], device="cuda")
+        expected = logits_dispatcher.decode(inputs, logits_slots).last_logits.argmax(
+            dim=-1
+        )
+        actual = greedy_dispatcher.decode_token_ids(inputs, greedy_slots)
+        torch.testing.assert_close(actual, expected, atol=0, rtol=0)
+        self.assertEqual(greedy_dispatcher.metrics().greedy_replays, 1)
+        self.assertEqual(greedy_dispatcher.metrics().logits_replays, 0)
 
     @unittest.skipUnless(torch.cuda.is_available(), "CUDA is required")
     def test_cuda_graph_ragged_rows_match_independent_reference(self) -> None:

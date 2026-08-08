@@ -9,6 +9,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from .cache import CacheSnapshot
 from .executor import CachedForwardOutput, ReferenceExecutor
 from .model import NanoInferModel
 from .ops import add_rmsnorm
@@ -30,6 +31,8 @@ class CUDAGraphMetrics:
     capture_failures: int
     capture_time_s: float
     captured_memory_bytes: int
+    logits_replays: int
+    greedy_replays: int
 
 
 class StaticPagedDecodeCore(nn.Module):
@@ -46,15 +49,20 @@ class StaticPagedDecodeCore(nn.Module):
         model: NanoInferModel,
         cache: PagedKVCacheStorage,
         bucket: GraphBucket,
+        *,
+        output_mode: str = "logits",
     ) -> None:
         super().__init__()
         if bucket.context_length % cache.block_size != 0:
             raise ValueError("context bucket must be divisible by KV block size")
         if bucket.context_length > cache.max_sequence_length:
             raise ValueError("context bucket exceeds runtime sequence capacity")
+        if output_mode not in {"logits", "argmax"}:
+            raise ValueError("output_mode must be logits or argmax")
         self.model = model
         self.cache = cache
         self.bucket = bucket
+        self.output_mode = output_mode
         self.block_count = bucket.context_length // cache.block_size
         self.register_buffer(
             "key_positions",
@@ -116,7 +124,8 @@ class StaticPagedDecodeCore(nn.Module):
             self.model.final_norm.weight,
             self.model.final_norm.eps,
         )
-        return self.model.lm_head(final_inputs)[:, 0, :]
+        logits = self.model.lm_head(final_inputs)[:, 0, :]
+        return logits.argmax(dim=-1) if self.output_mode == "argmax" else logits
 
     def _attention(
         self,
@@ -356,8 +365,8 @@ class CUDAGraphDecodeDispatcher:
             raise ValueError("context buckets must be divisible by KV block size")
         self.context_buckets = raw_context
         self.mode = mode
-        self._captured: dict[GraphBucket, _CapturedBucket] = {}
-        self._disabled_buckets: set[GraphBucket] = set()
+        self._captured: dict[tuple[GraphBucket, str], _CapturedBucket] = {}
+        self._disabled_buckets: set[tuple[GraphBucket, str]] = set()
         self._captures = 0
         self._replays = 0
         self._eager_static_calls = 0
@@ -365,6 +374,8 @@ class CUDAGraphDecodeDispatcher:
         self._capture_failures = 0
         self._capture_time_s = 0.0
         self._captured_memory_bytes = 0
+        self._logits_replays = 0
+        self._greedy_replays = 0
 
     def decode(
         self,
@@ -373,6 +384,52 @@ class CUDAGraphDecodeDispatcher:
         *,
         trusted_token_ids: bool = False,
     ) -> CachedForwardOutput:
+        values, snapshot, is_fallback = self._decode_static(
+            next_token_ids,
+            slot_ids,
+            trusted_token_ids=trusted_token_ids,
+            output_mode="logits",
+        )
+        if is_fallback:
+            return values
+        logits = values
+        return CachedForwardOutput(
+            logits=logits[:, None, :],
+            last_logits=logits,
+            cache=snapshot,
+        )
+
+    def decode_token_ids(
+        self,
+        next_token_ids: torch.Tensor,
+        slot_ids: tuple[int, ...],
+        *,
+        trusted_token_ids: bool = False,
+    ) -> torch.Tensor:
+        """Run Greedy argmax inside the static/CUDA Graph Decode path."""
+
+        values, _, is_fallback = self._decode_static(
+            next_token_ids,
+            slot_ids,
+            trusted_token_ids=trusted_token_ids,
+            output_mode="argmax",
+        )
+        if is_fallback:
+            return values.last_logits.argmax(dim=-1)
+        return values
+
+    def _decode_static(
+        self,
+        next_token_ids: torch.Tensor,
+        slot_ids: tuple[int, ...],
+        *,
+        trusted_token_ids: bool,
+        output_mode: str,
+    ) -> tuple[
+        torch.Tensor | CachedForwardOutput,
+        CacheSnapshot | None,
+        bool,
+    ]:
         self.executor.validate_runtime_input(next_token_ids)
         if next_token_ids.shape[1] != 1 or len(slot_ids) != next_token_ids.shape[0]:
             raise ValueError("decode requires one [B,1] token row per cache slot")
@@ -391,10 +448,8 @@ class CUDAGraphDecodeDispatcher:
                 )
             self._fallback_calls += 1
             return self.executor.decode(
-                next_token_ids,
-                slot_ids,
-                trusted_token_ids=True,
-            )
+                next_token_ids, slot_ids, trusted_token_ids=True
+            ), None, True
         self.cache.prepare_external_append_ragged(
             slot_ids,
             expected_starts=past_lengths,
@@ -417,7 +472,14 @@ class CUDAGraphDecodeDispatcher:
                 (bucket.batch_size, 1), device=self.cache.device, dtype=torch.long
             )
             inputs[: len(slot_ids)].copy_(next_token_ids)
-            logits = self._run_bucket(bucket, inputs, positions, active, block_tables)
+            values = self._run_bucket(
+                bucket,
+                inputs,
+                positions,
+                active,
+                block_tables,
+                output_mode=output_mode,
+            )
             snapshot = self.cache.commit_external_append_ragged(
                 slot_ids,
                 expected_starts=past_lengths,
@@ -428,12 +490,7 @@ class CUDAGraphDecodeDispatcher:
                 expected_starts=past_lengths,
             )
             raise
-        logits = logits[: len(slot_ids)].clone()
-        return CachedForwardOutput(
-            logits=logits[:, None, :],
-            last_logits=logits,
-            cache=snapshot,
-        )
+        return values[: len(slot_ids)].clone(), snapshot, False
 
     def metrics(self) -> CUDAGraphMetrics:
         return CUDAGraphMetrics(
@@ -444,6 +501,8 @@ class CUDAGraphDecodeDispatcher:
             capture_failures=self._capture_failures,
             capture_time_s=self._capture_time_s,
             captured_memory_bytes=self._captured_memory_bytes,
+            logits_replays=self._logits_replays,
+            greedy_replays=self._greedy_replays,
         )
 
     def _run_bucket(
@@ -453,10 +512,13 @@ class CUDAGraphDecodeDispatcher:
         positions: torch.Tensor,
         active: torch.Tensor,
         block_tables: torch.Tensor,
+        *,
+        output_mode: str = "logits",
     ) -> torch.Tensor:
+        capture_key = (bucket, output_mode)
         use_graph = self.mode != "eager_static" and self.cache.device.type == "cuda"
-        if use_graph and bucket not in self._disabled_buckets:
-            captured = self._captured.get(bucket)
+        if use_graph and capture_key not in self._disabled_buckets:
+            captured = self._captured.get(capture_key)
             if captured is None:
                 started_at = time.perf_counter()
                 memory_before = (
@@ -466,16 +528,19 @@ class CUDAGraphDecodeDispatcher:
                 )
                 try:
                     core = StaticPagedDecodeCore(
-                        self.executor.model, self.cache, bucket
+                        self.executor.model,
+                        self.cache,
+                        bucket,
+                        output_mode=output_mode,
                     )
                     captured = _CapturedBucket(core)
                 except Exception:
                     self._capture_failures += 1
-                    self._disabled_buckets.add(bucket)
+                    self._disabled_buckets.add(capture_key)
                     if self.mode == "cuda_graph":
                         raise
                 else:
-                    self._captured[bucket] = captured
+                    self._captured[capture_key] = captured
                     self._captures += 1
                     self._capture_time_s += time.perf_counter() - started_at
                     self._captured_memory_bytes += max(
@@ -484,9 +549,18 @@ class CUDAGraphDecodeDispatcher:
                     )
             if captured is not None:
                 self._replays += 1
+                if output_mode == "argmax":
+                    self._greedy_replays += 1
+                else:
+                    self._logits_replays += 1
                 return captured.replay(inputs, positions, active, block_tables)
         self._eager_static_calls += 1
-        core = StaticPagedDecodeCore(self.executor.model, self.cache, bucket)
+        core = StaticPagedDecodeCore(
+            self.executor.model,
+            self.cache,
+            bucket,
+            output_mode=output_mode,
+        )
         with torch.inference_mode():
             return core(inputs, positions, active, block_tables)
 

@@ -87,6 +87,7 @@ class ContinuousBatchEngine:
         decode_grouping: str = "context_bucket",
         max_context_waste_ratio: float = 1.5,
         prefill_last_token_only: bool = True,
+        greedy_argmax_in_graph: bool = False,
         clock: Callable[[], float] = time.perf_counter,
     ) -> None:
         if not isinstance(scheduler, FCFSScheduler):
@@ -101,6 +102,8 @@ class ContinuousBatchEngine:
             raise ValueError("max_context_waste_ratio must be at least 1.0")
         if type(prefill_last_token_only) is not bool:
             raise TypeError("prefill_last_token_only must be a bool")
+        if type(greedy_argmax_in_graph) is not bool:
+            raise TypeError("greedy_argmax_in_graph must be a bool")
         if decode_dispatcher is not None and (
             not isinstance(decode_dispatcher, CUDAGraphDecodeDispatcher)
             or decode_dispatcher.executor is not scheduler.executor
@@ -114,6 +117,7 @@ class ContinuousBatchEngine:
         self.decode_grouping = decode_grouping
         self.max_context_waste_ratio = float(max_context_waste_ratio)
         self.prefill_last_token_only = prefill_last_token_only
+        self.greedy_argmax_in_graph = greedy_argmax_in_graph
         self._clock = clock
         self._states: dict[str, EngineRequestState] = {}
         self._iteration = 0
@@ -391,16 +395,23 @@ class ContinuousBatchEngine:
                     slots,
                     trusted_token_ids=True,
                 )
+                next_tokens = output.last_logits.argmax(dim=-1)
+            elif self.greedy_argmax_in_graph:
+                next_tokens = self.decode_dispatcher.decode_token_ids(
+                    next_inputs,
+                    slots,
+                    trusted_token_ids=True,
+                )
             else:
                 output = self.decode_dispatcher.decode(
                     next_inputs,
                     slots,
                     trusted_token_ids=True,
                 )
+                next_tokens = output.last_logits.argmax(dim=-1)
         except Exception as error:  # noqa: BLE001 - request failure boundary
             self._fail_group(request_ids, "decode", error, failed)
             return 0
-        next_tokens = output.last_logits.argmax(dim=-1)
         for batch_index, request_id in enumerate(request_ids):
             self._record_output(
                 request_id,

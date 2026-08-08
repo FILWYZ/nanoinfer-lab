@@ -265,6 +265,11 @@ def parse_args() -> argparse.Namespace:
         choices=("full", "last"),
         default="last",
     )
+    parser.add_argument(
+        "--decode-output",
+        choices=("logits", "argmax"),
+        default="logits",
+    )
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--model-id")
     parser.add_argument("--backend-name", default="openai-serving")
@@ -313,6 +318,7 @@ def build_backend(args: argparse.Namespace):
                 else args.decode_grouping
             ),
             prefill_last_token_only=args.prefill_logits == "last",
+            greedy_argmax_in_graph=args.decode_output == "argmax",
             max_queue_size=max(128, args.requests_per_rate * 2),
             request_timeout_s=120.0,
         )
@@ -411,6 +417,7 @@ async def execute(args: argparse.Namespace) -> dict[str, object]:
             "sampling": "greedy; fixed output length; EOS disabled",
             "decode_grouping": args.decode_grouping,
             "prefill_logits": args.prefill_logits,
+            "decode_output": args.decode_output,
             "prompt_texts": DEFAULT_PROMPTS,
             "prompt_token_ids": prompts,
         },
