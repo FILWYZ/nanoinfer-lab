@@ -19,7 +19,7 @@ from .huggingface import (
 )
 from .model import NanoInferModel
 from .scheduler import FCFSScheduler, SchedulerConfig
-from .serving import AsyncRequestManager, ModelRunner
+from .serving import AsyncRequestManager, ModelRunner, RequestManagerConfig
 from .weights import load_hf_weights_strict
 
 DTYPES = {
@@ -50,6 +50,9 @@ def build_hf_server(
     kv_block_size: int = 16,
     max_num_tokens: int = 512,
     graph_mode: str = "auto",
+    max_queue_size: int = 128,
+    request_timeout_s: float | None = 60.0,
+    shutdown_grace_s: float = 30.0,
 ) -> ServerComponents:
     source = Path(model_path).expanduser().resolve()
     if dtype not in DTYPES:
@@ -105,7 +108,14 @@ def build_hf_server(
         )
     engine = ContinuousBatchEngine(scheduler, decode_dispatcher=dispatcher)
     runner = ModelRunner(engine)
-    manager = AsyncRequestManager(runner)
+    manager = AsyncRequestManager(
+        runner,
+        config=RequestManagerConfig(
+            max_queue_size=max_queue_size,
+            default_timeout_s=request_timeout_s,
+            shutdown_grace_s=shutdown_grace_s,
+        ),
+    )
     tokenizer = load_hf_tokenizer(source)
     resolved_model_id = model_id or source.name
     app = create_app(

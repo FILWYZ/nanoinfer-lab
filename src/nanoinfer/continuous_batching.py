@@ -33,6 +33,7 @@ class ExecutionGroup:
     request_ids: tuple[str, ...]
     input_token_count: int
     cache_length_before: int
+    duration_s: float
 
     @property
     def batch_size(self) -> int:
@@ -164,17 +165,20 @@ class ContinuousBatchEngine:
 
         for cache_length, request_ids in decode_by_length.items():
             group = tuple(request_ids)
+            group_started_at = float(self._clock())
+            generated = self._execute_decode_group(group, finished, failed)
             decode_groups.append(
                 ExecutionGroup(
                     phase="decode",
                     request_ids=group,
                     input_token_count=len(group),
                     cache_length_before=cache_length,
+                    duration_s=float(self._clock()) - group_started_at,
                 )
             )
             input_tokens += len(group)
             processed_requests += len(group)
-            output_tokens += self._execute_decode_group(group, finished, failed)
+            output_tokens += generated
 
         prefill_by_length: dict[int, list[str]] = defaultdict(list)
         for request_id in admission.admitted_request_ids:
@@ -188,17 +192,20 @@ class ContinuousBatchEngine:
 
         for prompt_length, request_ids in prefill_by_length.items():
             group = tuple(request_ids)
+            group_started_at = float(self._clock())
+            generated = self._execute_prefill_group(group, finished, failed)
             prefill_groups.append(
                 ExecutionGroup(
                     phase="prefill",
                     request_ids=group,
                     input_token_count=len(group) * prompt_length,
                     cache_length_before=0,
+                    duration_s=float(self._clock()) - group_started_at,
                 )
             )
             input_tokens += len(group) * prompt_length
             processed_requests += len(group)
-            output_tokens += self._execute_prefill_group(group, finished, failed)
+            output_tokens += generated
 
         duration_s = float(self._clock()) - started_at
         self._iteration_batch_sizes.append(processed_requests)

@@ -14,7 +14,8 @@
 | M5 Continuous Batching | Grouped 版本工程已通过；统一教学待后续 | 动态加入退出、混合 Phase、吞吐 A/B |
 | M6 CUDA Graph | 工程已通过；统一教学待后续 | Batch×Context Bucket、事务 Paged KV、Dispatcher、Continuous Engine 接入与 RTX 5060 A/B |
 | M7 OpenAI Serving | 工程已通过；统一教学待后续 | Async Request Manager、ModelRunner、OpenAI completions/chat/models、SSE、health/metrics、真实 Qwen uvicorn |
-| M8 生产级请求管理 | 进行中 | Cancellation、Timeout、Queue Limit、Backpressure、断连清理、优雅退出与故障回收待实现 |
+| M8 生产级请求管理 | 实现与五类故障矩阵通过；一项门禁待复跑 | Cancellation、Timeout、Queue Limit、Backpressure、故障/优雅退出资源回收已通过；SSE client-disconnect cleanup 待授权复跑 |
+| M9 Observability | 工程已通过；统一教学待后续 | Request timeline、Prometheus Histogram/Counter/Gauge、Grafana 9 面板、真实 Qwen RTX 5060 Artifact |
 
 ## M3 最终结果
 
@@ -47,7 +48,8 @@ token 的实测：
 
 ## 工程状态与学习状态
 
-M3/M4/M5/M6/M7 的代码、测试、服务器实测与技术文档已经完成；按当前约定先连续推进主体优化，
+M3/M4/M5/M6/M7/M9 的代码、测试、服务器实测与技术文档已经完成；M8 代码和五类故障矩阵
+已通过，但 SSE client-disconnect 门禁仍待授权复跑。按当前约定先连续推进主体优化，
 个人掌握状态均未检测，因此只标记“工程已通过”，不标记“已掌握”。
 
 ## M5 最终结果
@@ -72,14 +74,14 @@ M3/M4/M5/M6/M7 的代码、测试、服务器实测与技术文档已经完成�
 
 ## 下一步
 
-下一工程阶段为 M8 生产级请求管理：
+下一工程阶段为 M10 Online Benchmark；同时保留 M8 SSE 断连复跑门禁：
 
-1. Cancellation 与 Timeout；
-2. Queue Limit、Admission Control 与 Backpressure；
-3. Client disconnect cleanup；
-4. OOM/failure 自动释放 Request/KV；
-5. Graceful shutdown；
-6. 并发与故障注入门禁。
+1. 固定 Workload、Warm-up 与开环 request-rate driver；
+2. 1/5/10/20 req/s 的 TTFT/TPOT/E2E/Queue P50/P95/P99；
+3. Request/Token Throughput、失败率和实际到达率；
+4. NanoInfer/PyTorch/vLLM 同模型同负载对比；
+5. 自动 JSON/Markdown 报告；
+6. 用户授权后复跑 SSE client-disconnect cleanup。
 
 ## 证据入口
 
@@ -107,5 +109,14 @@ M3/M4/M5/M6/M7 的代码、测试、服务器实测与技术文档已经完成�
 - `src/nanoinfer/api.py`
 - `src/nanoinfer/server.py`
 - `tests/test_serving.py`
+- `docs/M8_REQUEST_GOVERNANCE_OPTIMIZATION_REPORT.zh-CN.md`
+- `artifacts/m8_request_governance/request_governance_rtx5060_v1.json`
+- `docs/M9_OBSERVABILITY_OPTIMIZATION_REPORT.zh-CN.md`
+- `artifacts/m9_observability/qwen25_observability_rtx5060_v1.json`
+- `src/nanoinfer/observability.py`
+- `tests/test_observability.py`
+- `scripts/run_observability_validation.py`
+- `deploy/prometheus/prometheus.yml`
+- `deploy/grafana/dashboards/nanoinfer-overview.json`
 - `docs/ROADMAP.md`
 - `docs/LEARNING_PLAN.md`

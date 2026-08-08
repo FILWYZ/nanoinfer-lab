@@ -2,17 +2,25 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from typing import Literal, Protocol
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from .serving import AsyncRequestManager, CompletionResult, ServingRequestError
+from .serving import (
+    AsyncRequestManager,
+    CompletionResult,
+    RequestCancelledError,
+    RequestQueueFullError,
+    RequestTimeoutError,
+    ServingRequestError,
+)
 
 
 class ServingTokenizer(Protocol):
@@ -44,6 +52,7 @@ class CompletionPayload(BaseModel):
     top_p: float = 1.0
     n: int = 1
     stop: str | list[str] | None = None
+    timeout: float | None = Field(default=None, gt=0)
 
 
 class ChatMessage(BaseModel):
@@ -60,6 +69,7 @@ class ChatCompletionPayload(BaseModel):
     top_p: float = 1.0
     n: int = 1
     stop: str | list[str] | None = None
+    timeout: float | None = Field(default=None, gt=0)
 
 
 def create_app(
@@ -103,54 +113,32 @@ def create_app(
 
     @app.get("/metrics")
     async def metrics() -> Response:
-        snapshot = manager.snapshot()
-        lines = [
-            "# TYPE nanoinfer_requests_submitted_total counter",
-            f"nanoinfer_requests_submitted_total {snapshot.submitted_requests}",
-            "# TYPE nanoinfer_requests_completed_total counter",
-            f"nanoinfer_requests_completed_total {snapshot.completed_requests}",
-            "# TYPE nanoinfer_requests_failed_total counter",
-            f"nanoinfer_requests_failed_total {snapshot.failed_requests}",
-            "# TYPE nanoinfer_requests_active gauge",
-            f"nanoinfer_requests_active {snapshot.active_requests}",
-            "# TYPE nanoinfer_tokens_emitted_total counter",
-            f"nanoinfer_tokens_emitted_total {snapshot.emitted_tokens}",
-            "# TYPE nanoinfer_worker_iterations_total counter",
-            f"nanoinfer_worker_iterations_total {snapshot.worker_iterations}",
-            "# TYPE nanoinfer_waiting_requests gauge",
-            f"nanoinfer_waiting_requests {snapshot.waiting_requests}",
-            "# TYPE nanoinfer_running_requests gauge",
-            f"nanoinfer_running_requests {snapshot.running_requests}",
-            "# TYPE nanoinfer_kv_used_tokens gauge",
-            f"nanoinfer_kv_used_tokens {snapshot.kv_used_tokens}",
-            "# TYPE nanoinfer_kv_capacity_tokens gauge",
-            f"nanoinfer_kv_capacity_tokens {snapshot.kv_capacity_tokens}",
-            "# TYPE nanoinfer_kv_utilization gauge",
-            f"nanoinfer_kv_utilization {snapshot.kv_utilization}",
-            "# TYPE nanoinfer_cuda_graph_captures_total counter",
-            f"nanoinfer_cuda_graph_captures_total {snapshot.graph_captures}",
-            "# TYPE nanoinfer_cuda_graph_replays_total counter",
-            f"nanoinfer_cuda_graph_replays_total {snapshot.graph_replays}",
-            "# TYPE nanoinfer_cuda_graph_fallbacks_total counter",
-            f"nanoinfer_cuda_graph_fallbacks_total {snapshot.graph_fallback_calls}",
-        ]
-        return Response("\n".join(lines) + "\n", media_type="text/plain")
+        return Response(manager.render_metrics(), media_type="text/plain")
 
     @app.post("/v1/completions")
-    async def completions(payload: CompletionPayload) -> Response:
+    async def completions(payload: CompletionPayload, request: Request) -> Response:
         _validate_generation_fields(payload, model_id)
         prompt_tokens = tuple(tokenizer.encode(payload.prompt))
-        handle = await _submit(manager, prompt_tokens, payload.max_tokens, tokenizer)
+        handle = await _submit(
+            manager,
+            prompt_tokens,
+            payload.max_tokens,
+            tokenizer,
+            payload.timeout,
+        )
         if payload.stream:
             return StreamingResponse(
-                _completion_stream(handle, tokenizer, model_id),
+                _completion_stream(handle, tokenizer, model_id, manager),
                 media_type="text/event-stream",
             )
-        result = await _await_result(handle)
+        result = await _await_result(handle, manager, request)
         return JSONResponse(_completion_response(result, tokenizer, model_id))
 
     @app.post("/v1/chat/completions")
-    async def chat_completions(payload: ChatCompletionPayload) -> Response:
+    async def chat_completions(
+        payload: ChatCompletionPayload,
+        request: Request,
+    ) -> Response:
         _validate_generation_fields(payload, model_id)
         if not payload.messages:
             raise HTTPException(status_code=400, detail="messages must not be empty")
@@ -159,13 +147,19 @@ def create_app(
             for message in payload.messages
         ]
         prompt_tokens = tuple(tokenizer.apply_chat_template(messages))
-        handle = await _submit(manager, prompt_tokens, payload.max_tokens, tokenizer)
+        handle = await _submit(
+            manager,
+            prompt_tokens,
+            payload.max_tokens,
+            tokenizer,
+            payload.timeout,
+        )
         if payload.stream:
             return StreamingResponse(
-                _chat_stream(handle, tokenizer, model_id),
+                _chat_stream(handle, tokenizer, model_id, manager),
                 media_type="text/event-stream",
             )
-        result = await _await_result(handle)
+        result = await _await_result(handle, manager, request)
         response = _completion_response(result, tokenizer, model_id)
         response["object"] = "chat.completion"
         choice = response["choices"][0]
@@ -174,6 +168,18 @@ def create_app(
             "content": choice.pop("text"),
         }
         return JSONResponse(response)
+
+    @app.delete("/v1/requests/{request_id}")
+    async def cancel_request(request_id: str) -> dict[str, object]:
+        try:
+            cancelled = await manager.cancel(request_id, "cancelled by API client")
+        except KeyError as error:
+            raise HTTPException(status_code=404, detail=str(error)) from error
+        return {
+            "id": request_id,
+            "object": "request.cancellation",
+            "cancelled": cancelled,
+        }
 
     return app
 
@@ -203,6 +209,7 @@ async def _submit(
     prompt_tokens: tuple[int, ...],
     max_tokens: int,
     tokenizer: ServingTokenizer,
+    timeout_s: float | None,
 ):
     eos = () if tokenizer.eos_token_id is None else (tokenizer.eos_token_id,)
     try:
@@ -210,14 +217,39 @@ async def _submit(
             prompt_tokens,
             max_new_tokens=max_tokens,
             eos_token_ids=eos,
+            timeout_s=timeout_s,
         )
+    except RequestQueueFullError as error:
+        raise HTTPException(
+            status_code=429,
+            detail=str(error),
+            headers={"Retry-After": "1"},
+        ) from error
     except (TypeError, ValueError, RuntimeError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
-async def _await_result(handle) -> CompletionResult:
+async def _await_result(
+    handle,
+    manager: AsyncRequestManager,
+    request: Request,
+) -> CompletionResult:
+    result_task = asyncio.create_task(handle.result())
     try:
-        return await handle.result()
+        while not result_task.done():
+            await asyncio.wait((result_task,), timeout=0.05)
+            if not result_task.done() and await request.is_disconnected():
+                await manager.cancel(handle.request_id, "HTTP client disconnected")
+                try:
+                    await result_task
+                except ServingRequestError:
+                    pass
+                raise HTTPException(status_code=499, detail="client disconnected")
+        return await result_task
+    except RequestTimeoutError as error:
+        raise HTTPException(status_code=504, detail=str(error)) from error
+    except RequestCancelledError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     except ServingRequestError as error:
         raise HTTPException(status_code=500, detail=str(error)) from error
 
@@ -248,40 +280,44 @@ def _completion_response(
     }
 
 
-async def _completion_stream(handle, tokenizer, model_id: str):
+async def _completion_stream(handle, tokenizer, model_id: str, manager):
     token_ids: list[int] = []
     rendered = ""
-    async for event in handle.events():
-        if event.error_detail is not None:
-            yield _sse({"error": {"message": event.error_detail}})
-            yield "data: [DONE]\n\n"
-            return
-        text = ""
-        if event.token_id is not None:
-            token_ids.append(event.token_id)
-            current = tokenizer.decode(token_ids)
-            text = current.removeprefix(rendered)
-            rendered = current
-        yield _sse(
-            {
-                "id": event.request_id,
-                "object": "text_completion",
-                "created": int(time.time()),
-                "model": model_id,
-                "choices": [
-                    {
-                        "index": 0,
-                        "text": text,
-                        "finish_reason": event.finish_reason,
-                    }
-                ],
-            }
-        )
-        if event.terminal:
-            yield "data: [DONE]\n\n"
+    try:
+        async for event in handle.events():
+            if event.error_detail is not None:
+                yield _sse({"error": {"message": event.error_detail}})
+                yield "data: [DONE]\n\n"
+                return
+            text = ""
+            if event.token_id is not None:
+                token_ids.append(event.token_id)
+                current = tokenizer.decode(token_ids)
+                text = current.removeprefix(rendered)
+                rendered = current
+            yield _sse(
+                {
+                    "id": event.request_id,
+                    "object": "text_completion",
+                    "created": int(time.time()),
+                    "model": model_id,
+                    "choices": [
+                        {
+                            "index": 0,
+                            "text": text,
+                            "finish_reason": event.finish_reason,
+                        }
+                    ],
+                }
+            )
+            if event.terminal:
+                yield "data: [DONE]\n\n"
+    finally:
+        if not handle.done:
+            await manager.cancel(handle.request_id, "stream client disconnected")
 
 
-async def _chat_stream(handle, tokenizer, model_id: str):
+async def _chat_stream(handle, tokenizer, model_id: str, manager):
     yield _sse(
         {
             "id": handle.request_id,
@@ -295,34 +331,38 @@ async def _chat_stream(handle, tokenizer, model_id: str):
     )
     token_ids: list[int] = []
     rendered = ""
-    async for event in handle.events():
-        if event.error_detail is not None:
-            yield _sse({"error": {"message": event.error_detail}})
-            yield "data: [DONE]\n\n"
-            return
-        text = ""
-        if event.token_id is not None:
-            token_ids.append(event.token_id)
-            current = tokenizer.decode(token_ids)
-            text = current.removeprefix(rendered)
-            rendered = current
-        yield _sse(
-            {
-                "id": event.request_id,
-                "object": "chat.completion.chunk",
-                "created": int(time.time()),
-                "model": model_id,
-                "choices": [
-                    {
-                        "index": 0,
-                        "delta": {"content": text} if text else {},
-                        "finish_reason": event.finish_reason,
-                    }
-                ],
-            }
-        )
-        if event.terminal:
-            yield "data: [DONE]\n\n"
+    try:
+        async for event in handle.events():
+            if event.error_detail is not None:
+                yield _sse({"error": {"message": event.error_detail}})
+                yield "data: [DONE]\n\n"
+                return
+            text = ""
+            if event.token_id is not None:
+                token_ids.append(event.token_id)
+                current = tokenizer.decode(token_ids)
+                text = current.removeprefix(rendered)
+                rendered = current
+            yield _sse(
+                {
+                    "id": event.request_id,
+                    "object": "chat.completion.chunk",
+                    "created": int(time.time()),
+                    "model": model_id,
+                    "choices": [
+                        {
+                            "index": 0,
+                            "delta": {"content": text} if text else {},
+                            "finish_reason": event.finish_reason,
+                        }
+                    ],
+                }
+            )
+            if event.terminal:
+                yield "data: [DONE]\n\n"
+    finally:
+        if not handle.done:
+            await manager.cancel(handle.request_id, "stream client disconnected")
 
 
 def _sse(payload: dict[str, object]) -> str:

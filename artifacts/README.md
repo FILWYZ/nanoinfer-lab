@@ -26,6 +26,8 @@ with the commands in [VALIDATION.md](../docs/VALIDATION.md).
 | `m5_continuous_batching/continuous_batching_rtx5060_fp16_v1.json` | Uniform/Mixed Sequential vs Continuous 公平 A/B |
 | `m6_cuda_graph/cuda_graph_rtx5060_fp16_v4.json` | B1/B2/B4/B8/B16 Eager/Static/Graph、显存、正确性与 Mixed E2E |
 | `m7_serving/qwen25_openai_serving_rtx5060_v1.json` | 真实 Qwen2.5 BF16 OpenAI API、Chat、SSE、KV/Graph Metrics |
+| `m8_request_governance/request_governance_rtx5060_v1.json` | Cancellation/Timeout/Backpressure/Failure/Shutdown 资源不变量 |
+| `m9_observability/qwen25_observability_rtx5060_v1.json` | Qwen2.5 BF16 请求时间线、Prometheus 指标面、Grafana Dashboard 与资源终态 |
 
 Asset hashes, environment and interpretation for the four real-model reports are
 documented in [HF_QWEN_VALIDATION.md](../docs/HF_QWEN_VALIDATION.md).
@@ -38,6 +40,9 @@ Continuous Batching 的吞吐证据与边界见
 CUDA Graph 与 OpenAI Serving 的证据和边界分别见
 [M6_CUDA_GRAPH_OPTIMIZATION_REPORT.zh-CN.md](../docs/M6_CUDA_GRAPH_OPTIMIZATION_REPORT.zh-CN.md)
 和 [M7_OPENAI_SERVING_OPTIMIZATION_REPORT.zh-CN.md](../docs/M7_OPENAI_SERVING_OPTIMIZATION_REPORT.zh-CN.md)。
+请求治理与可观测性分别见
+[M8_REQUEST_GOVERNANCE_OPTIMIZATION_REPORT.zh-CN.md](../docs/M8_REQUEST_GOVERNANCE_OPTIMIZATION_REPORT.zh-CN.md)
+和 [M9_OBSERVABILITY_OPTIMIZATION_REPORT.zh-CN.md](../docs/M9_OBSERVABILITY_OPTIMIZATION_REPORT.zh-CN.md)。
 
 ## Interpretation rules
 

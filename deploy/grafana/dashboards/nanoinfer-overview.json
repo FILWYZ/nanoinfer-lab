@@ -1,0 +1,120 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Request State",
+      "id": 1,
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 0},
+      "targets": [
+        {"expr": "nanoinfer_waiting_requests", "legendFormat": "waiting"},
+        {"expr": "nanoinfer_running_requests", "legendFormat": "running"},
+        {"expr": "nanoinfer_requests_active", "legendFormat": "active"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "TTFT P50/P95/P99",
+      "id": 2,
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 0},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "targets": [
+        {"expr": "histogram_quantile(0.50, sum(rate(nanoinfer_ttft_seconds_bucket[5m])) by (le))", "legendFormat": "P50"},
+        {"expr": "histogram_quantile(0.95, sum(rate(nanoinfer_ttft_seconds_bucket[5m])) by (le))", "legendFormat": "P95"},
+        {"expr": "histogram_quantile(0.99, sum(rate(nanoinfer_ttft_seconds_bucket[5m])) by (le))", "legendFormat": "P99"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "TPOT P50/P95/P99",
+      "id": 3,
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 0},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "targets": [
+        {"expr": "histogram_quantile(0.50, sum(rate(nanoinfer_tpot_seconds_bucket[5m])) by (le))", "legendFormat": "P50"},
+        {"expr": "histogram_quantile(0.95, sum(rate(nanoinfer_tpot_seconds_bucket[5m])) by (le))", "legendFormat": "P95"},
+        {"expr": "histogram_quantile(0.99, sum(rate(nanoinfer_tpot_seconds_bucket[5m])) by (le))", "legendFormat": "P99"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "E2E and Queue Latency P95",
+      "id": 4,
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 8},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum(rate(nanoinfer_e2e_latency_seconds_bucket[5m])) by (le))", "legendFormat": "E2E P95"},
+        {"expr": "histogram_quantile(0.95, sum(rate(nanoinfer_queue_latency_seconds_bucket[5m])) by (le))", "legendFormat": "Queue P95"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Token Throughput",
+      "id": 5,
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 8},
+      "fieldConfig": {"defaults": {"unit": "ops"}, "overrides": []},
+      "targets": [
+        {"expr": "rate(nanoinfer_tokens_emitted_total[1m])", "legendFormat": "output tok/s"},
+        {"expr": "rate(nanoinfer_tokens_input_total[1m])", "legendFormat": "input tok/s"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Batch Size",
+      "id": 6,
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 8},
+      "targets": [
+        {"expr": "nanoinfer_batch_size", "legendFormat": "current"},
+        {"expr": "histogram_quantile(0.95, sum(rate(nanoinfer_batch_size_observed_bucket[5m])) by (le))", "legendFormat": "P95"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "KV Cache",
+      "id": 7,
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 16},
+      "targets": [
+        {"expr": "nanoinfer_kv_used_tokens", "legendFormat": "used tokens"},
+        {"expr": "nanoinfer_kv_capacity_tokens", "legendFormat": "capacity tokens"},
+        {"expr": "nanoinfer_kv_utilization", "legendFormat": "utilization"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "GPU Memory",
+      "id": 8,
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 16},
+      "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
+      "targets": [
+        {"expr": "nanoinfer_gpu_memory_allocated_bytes", "legendFormat": "allocated"},
+        {"expr": "nanoinfer_gpu_memory_reserved_bytes", "legendFormat": "reserved"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Prefill / Decode P95",
+      "id": 9,
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 16},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum(rate(nanoinfer_prefill_latency_seconds_bucket[5m])) by (le))", "legendFormat": "Prefill P95"},
+        {"expr": "histogram_quantile(0.95, sum(rate(nanoinfer_decode_latency_seconds_bucket[5m])) by (le))", "legendFormat": "Decode P95"}
+      ]
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "tags": ["nanoinfer", "ai-infra"],
+  "templating": {"list": []},
+  "time": {"from": "now-15m", "to": "now"},
+  "timezone": "browser",
+  "title": "NanoInfer Overview",
+  "uid": "nanoinfer-overview",
+  "version": 1
+}

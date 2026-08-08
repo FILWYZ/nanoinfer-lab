@@ -1,0 +1,151 @@
+{
+  "passed": true,
+  "scenarios": {
+    "cancellation": {
+      "cancelled": true,
+      "error": "validation cancellation",
+      "cleanup": {
+        "manager": {
+          "submitted_requests": 1,
+          "completed_requests": 0,
+          "failed_requests": 0,
+          "cancelled_requests": 1,
+          "timeout_requests": 0,
+          "rejected_requests": 0,
+          "active_requests": 0,
+          "emitted_tokens": 0,
+          "worker_iterations": 0,
+          "waiting_requests": 0,
+          "running_requests": 0,
+          "kv_used_tokens": 0,
+          "kv_capacity_tokens": 128,
+          "kv_utilization": 0.0,
+          "graph_captures": 0,
+          "graph_replays": 0,
+          "graph_fallback_calls": 0
+        },
+        "allocated_blocks": 0,
+        "used_tokens": 0,
+        "reserved_kv_tokens": 0,
+        "clean": true
+      }
+    },
+    "timeout": {
+      "error": "request deadline exceeded",
+      "cleanup": {
+        "manager": {
+          "submitted_requests": 1,
+          "completed_requests": 0,
+          "failed_requests": 0,
+          "cancelled_requests": 0,
+          "timeout_requests": 1,
+          "rejected_requests": 0,
+          "active_requests": 0,
+          "emitted_tokens": 1,
+          "worker_iterations": 1,
+          "waiting_requests": 0,
+          "running_requests": 0,
+          "kv_used_tokens": 0,
+          "kv_capacity_tokens": 128,
+          "kv_utilization": 0.0,
+          "graph_captures": 0,
+          "graph_replays": 0,
+          "graph_fallback_calls": 0
+        },
+        "allocated_blocks": 0,
+        "used_tokens": 0,
+        "reserved_kv_tokens": 0,
+        "clean": true
+      }
+    },
+    "backpressure": {
+      "error": "request queue is full: limit=1",
+      "cleanup": {
+        "manager": {
+          "submitted_requests": 1,
+          "completed_requests": 0,
+          "failed_requests": 0,
+          "cancelled_requests": 1,
+          "timeout_requests": 0,
+          "rejected_requests": 1,
+          "active_requests": 0,
+          "emitted_tokens": 0,
+          "worker_iterations": 0,
+          "waiting_requests": 0,
+          "running_requests": 0,
+          "kv_used_tokens": 0,
+          "kv_capacity_tokens": 128,
+          "kv_utilization": 0.0,
+          "graph_captures": 0,
+          "graph_replays": 0,
+          "graph_fallback_calls": 0
+        },
+        "allocated_blocks": 0,
+        "used_tokens": 0,
+        "reserved_kv_tokens": 0,
+        "clean": true
+      }
+    },
+    "execution_failure": {
+      "error": "decode failed: RuntimeError: injected governance decode failure",
+      "cleanup": {
+        "manager": {
+          "submitted_requests": 1,
+          "completed_requests": 0,
+          "failed_requests": 1,
+          "cancelled_requests": 0,
+          "timeout_requests": 0,
+          "rejected_requests": 0,
+          "active_requests": 0,
+          "emitted_tokens": 1,
+          "worker_iterations": 2,
+          "waiting_requests": 0,
+          "running_requests": 0,
+          "kv_used_tokens": 0,
+          "kv_capacity_tokens": 128,
+          "kv_utilization": 0.0,
+          "graph_captures": 0,
+          "graph_replays": 0,
+          "graph_fallback_calls": 0
+        },
+        "allocated_blocks": 0,
+        "used_tokens": 0,
+        "reserved_kv_tokens": 0,
+        "clean": true
+      }
+    },
+    "graceful_shutdown": {
+      "error": "server shutdown grace period expired",
+      "cleanup": {
+        "manager": {
+          "submitted_requests": 1,
+          "completed_requests": 0,
+          "failed_requests": 0,
+          "cancelled_requests": 1,
+          "timeout_requests": 0,
+          "rejected_requests": 0,
+          "active_requests": 0,
+          "emitted_tokens": 0,
+          "worker_iterations": 1,
+          "waiting_requests": 0,
+          "running_requests": 0,
+          "kv_used_tokens": 0,
+          "kv_capacity_tokens": 128,
+          "kv_utilization": 0.0,
+          "graph_captures": 0,
+          "graph_replays": 0,
+          "graph_fallback_calls": 0
+        },
+        "allocated_blocks": 0,
+        "used_tokens": 0,
+        "reserved_kv_tokens": 0,
+        "clean": true
+      }
+    }
+  },
+  "environment": {
+    "torch": "2.13.0+cu130",
+    "cuda_available": true,
+    "device_name": "NVIDIA GeForce RTX 5060"
+  }
+}

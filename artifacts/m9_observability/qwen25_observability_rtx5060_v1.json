@@ -1,0 +1,123 @@
+{
+  "environment": {
+    "torch": "2.13.0+cu130",
+    "torch_cuda": "13.0",
+    "device_name": "NVIDIA GeForce RTX 5060",
+    "dtype": "bfloat16",
+    "model": "Qwen2.5-0.5B"
+  },
+  "workload": {
+    "requests": 4,
+    "max_batch_size": 2,
+    "max_new_tokens": 4
+  },
+  "manager": {
+    "submitted_requests": 4,
+    "completed_requests": 4,
+    "failed_requests": 0,
+    "cancelled_requests": 0,
+    "timeout_requests": 0,
+    "rejected_requests": 0,
+    "active_requests": 0,
+    "emitted_tokens": 16,
+    "worker_iterations": 8,
+    "waiting_requests": 0,
+    "running_requests": 0,
+    "kv_used_tokens": 0,
+    "kv_capacity_tokens": 256,
+    "kv_utilization": 0.0,
+    "graph_captures": 1,
+    "graph_replays": 6,
+    "graph_fallback_calls": 0,
+    "gpu_memory_allocated_bytes": 1200870912,
+    "gpu_memory_reserved_bytes": 1497366528,
+    "current_batch_size": 2
+  },
+  "latencies_seconds": {
+    "ttft": {
+      "count": 4,
+      "p50": 0.5179774761199951,
+      "p95": 0.5183370113372803,
+      "p99": 0.5183370113372803,
+      "mean": 0.4117187261581421
+    },
+    "tpot": {
+      "count": 12,
+      "p50": 0.006029844284057617,
+      "p95": 0.17643284797668457,
+      "p99": 0.17643451690673828,
+      "mean": 0.034462312857309975
+    },
+    "e2e": {
+      "count": 4,
+      "p50": 0.5357553958892822,
+      "p95": 0.5361099243164062,
+      "p99": 0.5361099243164062,
+      "mean": 0.5151089429855347
+    },
+    "queue": {
+      "count": 4,
+      "p50": 0.18991743499645963,
+      "p95": 0.49379563401453197,
+      "p99": 0.49379563401453197,
+      "mean": 0.17131260175665375
+    },
+    "prefill": {
+      "count": 2,
+      "p50": 0.02408755599753931,
+      "p95": 0.3035184590262361,
+      "p99": 0.3035184590262361,
+      "mean": 0.1638030075118877
+    },
+    "decode": {
+      "count": 6,
+      "p50": 0.0055421440047211945,
+      "p95": 0.17584652703953907,
+      "p99": 0.17584652703953907,
+      "mean": 0.03402509534498677
+    }
+  },
+  "batch_size": {
+    "count": 8,
+    "p50": 2.0,
+    "p95": 2.0,
+    "p99": 2.0,
+    "mean": 2.0
+  },
+  "tokens": {
+    "input": 36,
+    "output": 16
+  },
+  "prometheus": {
+    "required_metrics_present": {
+      "nanoinfer_ttft_seconds_bucket": true,
+      "nanoinfer_tpot_seconds_bucket": true,
+      "nanoinfer_e2e_latency_seconds_bucket": true,
+      "nanoinfer_queue_latency_seconds_bucket": true,
+      "nanoinfer_prefill_latency_seconds_bucket": true,
+      "nanoinfer_decode_latency_seconds_bucket": true,
+      "nanoinfer_tokens_emitted_total": true,
+      "nanoinfer_batch_size_observed_bucket": true,
+      "nanoinfer_kv_utilization": true,
+      "nanoinfer_gpu_memory_allocated_bytes": true
+    },
+    "text_bytes": 8021
+  },
+  "grafana": {
+    "dashboard_uid": "nanoinfer-overview",
+    "panel_count": 9,
+    "panel_titles": [
+      "Request State",
+      "TTFT P50/P95/P99",
+      "TPOT P50/P95/P99",
+      "E2E and Queue Latency P95",
+      "Token Throughput",
+      "Batch Size",
+      "KV Cache",
+      "GPU Memory",
+      "Prefill / Decode P95"
+    ],
+    "histogram_quantile_queries": 11
+  },
+  "passed": true
+}
