@@ -1,131 +1,73 @@
 # NanoInfer 当前状态
 
-更新日期：2026-08-08
+更新日期：2026-08-09
 
-## 工程进度
+## 结论
 
-| 里程碑 | 状态 | 核心证据 |
+NanoInfer 已形成当前验证合同内的最终工程候选版：单 RTX 5060、Qwen2.5-0.5B / Qwen3-0.6B、
+BF16/FP16、C128、单 worker。M0-M10 主体、M11 部署实现、M12 Profile 驱动优化均已完成
+代码、测试、服务器 Artifact 和中文报告；尚有两个外部门禁未关闭。
+
+## 里程碑
+
+| 里程碑 | 工程状态 | 说明 |
 |---|---|---|
-| M0 基线 Runtime/CUDA | 已通过 | Fixed KV、Cached Decode、4 类融合算子、RTX 5060 性能报告 |
-| M1 HF/Qwen 接入 | 已通过 | Qwen2.5-0.5B / Qwen3-0.6B Transformers Oracle |
-| M2 GQA/BF16/Sampling | 已通过 | MHA/GQA/MQA、Q/K Norm、BF16 和 Sampling 测试 |
-| M3 Paged KV Cache | 工程已通过；待教学验收 | Fixed/Paged 对齐、Block 生命周期、OOM 回滚、容量/延迟 Artifact |
-| M4 Request Scheduler | 工程已通过；统一教学待后续 | FCFS、三重 Admission、终态释放与 RTX 5060 Artifact |
-| M5 Continuous Batching | Grouped 版本工程已通过；统一教学待后续 | 动态加入退出、混合 Phase、吞吐 A/B |
-| M6 CUDA Graph | 工程已通过；统一教学待后续 | Batch×Context Bucket、事务 Paged KV、Dispatcher、Continuous Engine 接入与 RTX 5060 A/B |
-| M7 OpenAI Serving | 工程已通过；统一教学待后续 | Async Request Manager、ModelRunner、OpenAI completions/chat/models、SSE、health/metrics、真实 Qwen uvicorn |
-| M8 生产级请求管理 | 实现与五类故障矩阵通过；一项门禁待复跑 | Cancellation、Timeout、Queue Limit、Backpressure、故障/优雅退出资源回收已通过；SSE client-disconnect cleanup 待授权复跑 |
-| M9 Observability | 工程已通过；统一教学待后续 | Request timeline、Prometheus Histogram/Counter/Gauge、Grafana 9 面板、真实 Qwen RTX 5060 Artifact |
-| M10 Online Benchmark | 工程已通过；统一教学待后续 | 1/5/10/20 req/s open-loop、NanoInfer/Transformers/vLLM、公平合同与自动报告 |
+| M0-M2 Runtime/HF/Qwen | 已通过 | Strict Loader、GQA/MQA、BF16、Sampling、两款 Qwen Oracle |
+| M3 Paged KV | 已通过 | Pool/Allocator/BlockTable、事务、OOM 回滚、容量指标 |
+| M4 Scheduler | 已通过 | FCFS、六状态、Batch/Token/KV Admission、终态释放 |
+| M5 Continuous Batching | 已通过 | 动态加入退出、混合 Prefill/Decode、即时回收 |
+| M6 CUDA Graph | 已通过 | Batch×Context Bucket、静态 Paged Decode、Dispatcher |
+| M7 Serving | 已通过 | OpenAI completions/chat/models、SSE、health、metrics |
+| M8 请求治理 | 五类故障通过 | 真实 SSE disconnect cleanup 待用户单独授权 |
+| M9 Observability | 已通过 | Prometheus、Grafana 9 面板、请求 timeline、GPU/KV 指标 |
+| M10 Online Benchmark | 已通过 | 1/5/10/20 req/s、Transformers/vLLM、公平合同与报告 |
+| M11 部署工程 | 实现/静态契约通过 | Docker live Compose 受 WSL 无 daemon 阻塞 |
+| M12 高级优化 | 已收口 | Ragged Decode、Prefill 显存、Exact Prefix Cache 保留；三项负实验关闭 |
 
-## M3 最终结果
+## 最终保留集合
 
-Paged KV 已实现 `KVBlockPool → BlockAllocator → BlockTable → RequestKVState`，支持
-Request 级 allocate、append、free、reuse、跨块读写和事务式 abort。
+- Ragged context-bucket Paged Decode：Decode groups `-56.6%`、Token throughput `+56.2%`；
+- Prefill last-token-only projection：P128 transient memory `-82.7%`，logits diff `0`；
+- Exact Prefix KV LRU + one-hit filter：重复 prompt TTFT P95 `-70.5%`、E2E P95 `-58.7%`；
+- 40 个唯一 prompt：40 miss/40 rejection、0 entry/0 cached token，避免 one-hit 污染；
+- Adaptive context merge、Graph 内 Argmax、C32 Chunked Prefill 因端到端负收益默认关闭。
 
-RTX 5060、FP16、4 层/Hkv2/D32、`max_batch=8`、`max_sequence=256`、8 个请求各 32
-token 的实测：
+## 最终 RTX 5060 门禁
 
-- Fixed/Paged Prefill + Decode logits 最大绝对误差：`0.0`；
-- 物理 KV Pool：`2.0 MiB → 0.5 MiB`，减少 `75%`；
-- Pool utilization：`12.5% → 50.0%`；
-- Reservation efficiency：`12.5% → 100%`；
-- v1 逐 token 写入改为 v2 Block chunk 后，Paged TTFT P50：
-  `9.026 ms → 3.384 ms`，降低约 `62.5%`；
-- 最终 Paged 相对 Fixed：TTFT 慢 `16.3%`，TPOT 慢 `8.2%`；该开销来自连续 KV
-  materialization，未虚标为延迟优化；
-- OOM 回滚、模型中间层异常回滚、Block/request id 释放复用全部通过；
-- 普通和 `CUDA_LAUNCH_BLOCKING=1`：均为 `106 passed, 13 subtests passed`；
-- Ruff 静态检查通过。
+- Ruff：通过；
+- Deployment contracts：`5/5`；
+- 普通 pytest：`172 passed, 1 deselected, 13 subtests`；
+- `CUDA_LAUNCH_BLOCKING=1`：`172 passed, 1 deselected, 13 subtests`；
+- 最终 20 req/s 重复 prompt：`18.09 req/s`、`289.39 tok/s`、TTFT P95 `20.83 ms`、
+  TPOT P95 `12.99 ms`、E2E P95 `204.11 ms`；
+- 历史 Compute Sanitizer：21/21，0 errors。
 
-## M4 最终结果
+## 未关闭外部门禁
 
-- Request 六状态、Waiting/Running Queue 和严格 FCFS 已实现；
-- Batch、Token、KV 三重预算均在模型执行前生效；
-- Paged KV 使用 `ceil((prompt + max_new) / block_size) × block_size` 最坏长度预留；
-- 200 轮、每轮 8 请求：Schedule P50 `7.618 μs`、P95 `11.086 μs`；
-- 故障请求转为 FAILED 后 reserved KV、allocated blocks、used tokens 全部归零；
-- 普通和 `CUDA_LAUNCH_BLOCKING=1` 均为 `117 passed, 13 subtests passed`。
+1. `test_stream_generator_close_cancels_disconnected_client` 按约定仍排除，必须得到用户单独授权；
+2. WSL 没有 Docker Engine/Compose 且无免密 sudo，live 三容器启动未实测。
 
-## 工程状态与学习状态
+这两项不影响代码收口，但在关闭前不能表述为“所有生产门禁 100% 通过”。
 
-M3/M4/M5/M6/M7/M9/M10 的代码、测试、服务器实测与技术文档已经完成；M8 代码和五类故障矩阵
-已通过，但 SSE client-disconnect 门禁仍待授权复跑。按当前约定先连续推进主体优化，
-个人掌握状态均未检测，因此只标记“工程已通过”，不标记“已掌握”。
+## 教学状态
 
-## M5 最终结果
+工程阶段已收口，个人掌握尚未检测。关闭或接受两个外部门禁后，按以下顺序统一教学：
 
-- Uniform 8×P16/O8：E2E `189.38 → 39.77 ms`，Token throughput
-  `337.95 → 1609.09 tok/s`，提升 `4.76×`；
-- Mixed 8 requests：E2E `133.46 → 100.97 ms`，Token throughput
-  `337.18 → 445.66 tok/s`，提升 `1.32×`；
-- Continuous 与 Sequential 输出 token 完全一致；
-- 完成后 64/64 Block 空闲；
-- 普通和阻塞回归均为 `124 passed, 13 subtests passed`。
+1. 完整运行链路；
+2. Runtime/Loader/Model；
+3. Paged KV/Scheduler/Continuous Batching；
+4. CUDA Graph/Ragged Decode；
+5. Serving/Governance/Observability/Deployment；
+6. 保留优化与负实验；
+7. 测试、纠错、面试标准回答模板；
+8. 最后更新简历。
 
-## M6 最终结果
+## 入口
 
-- B1/B2/B4/B8/B16 × Context Bucket CUDA Graph Dispatcher 已实现；
-- B1/B3 padding 下 Reference vs Graph max abs `0.0009765625`，Static vs Graph 为 `0`；
-- B1/B2/B4/B8/B16 TPOT 相对动态 Eager 提升分别为
-  `6.12×/6.95×/7.93×/8.87×/10.89×`；
-- Mixed Continuous Batching E2E `120.00 → 40.77 ms`，提升 `2.94×`，输出完全一致；
-- 捕获时间、额外显存、replay/fallback/capture failure 均进入指标；
-- 普通和阻塞回归均为 `129 passed`。
-
-## 下一步
-
-下一工程阶段为 M11 部署工程；同时保留 M8 SSE 断连复跑门禁：
-
-1. Dockerfile 与 CPU/CUDA 目标；
-2. Compose 一键启动 NanoInfer、Prometheus、Grafana；
-3. Unit/Format/Static/CPU/CUDA 条件 CI；
-4. 配置文件和启动参数管理；
-5. 用户授权后复跑 SSE client-disconnect cleanup；
-6. M12 优先实现 Profile 证明必要的 Ragged Paged Decode。
-
-## 证据入口
-
-- `docs/M3_PAGED_KV_OPTIMIZATION_REPORT.zh-CN.md`
-- `docs/M4_REQUEST_SCHEDULER_OPTIMIZATION_REPORT.zh-CN.md`
-- `artifacts/m3_paged_kv/paged_kv_rtx5060_fp16.json`
-- `artifacts/m3_paged_kv/paged_kv_rtx5060_fp16_v2.json`
-- `tests/test_paged_cache.py`
-- `scripts/run_paged_kv_validation.py`
-- `artifacts/m4_scheduler/scheduler_rtx5060_fp16_v1.json`
-- `tests/test_scheduler.py`
-- `scripts/run_scheduler_validation.py`
-- `docs/M5_CONTINUOUS_BATCHING_OPTIMIZATION_REPORT.zh-CN.md`
-- `artifacts/m5_continuous_batching/continuous_batching_rtx5060_fp16_v1.json`
-- `tests/test_continuous_batching.py`
-- `scripts/run_continuous_batching_validation.py`
-- `docs/M6_CUDA_GRAPH_DESIGN_AUDIT.zh-CN.md`
-- `docs/M6_CUDA_GRAPH_OPTIMIZATION_REPORT.zh-CN.md`
-- `artifacts/m6_cuda_graph/cuda_graph_rtx5060_fp16_v4.json`
-- `tests/test_cuda_graph.py`
-- `scripts/run_cuda_graph_validation.py`
-- `docs/M7_OPENAI_SERVING_OPTIMIZATION_REPORT.zh-CN.md`
-- `artifacts/m7_serving/qwen25_openai_serving_rtx5060_v1.json`
-- `src/nanoinfer/serving.py`
-- `src/nanoinfer/api.py`
-- `src/nanoinfer/server.py`
-- `tests/test_serving.py`
-- `docs/M8_REQUEST_GOVERNANCE_OPTIMIZATION_REPORT.zh-CN.md`
-- `artifacts/m8_request_governance/request_governance_rtx5060_v1.json`
-- `docs/M9_OBSERVABILITY_OPTIMIZATION_REPORT.zh-CN.md`
-- `artifacts/m9_observability/qwen25_observability_rtx5060_v1.json`
-- `src/nanoinfer/observability.py`
-- `tests/test_observability.py`
-- `scripts/run_observability_validation.py`
-- `deploy/prometheus/prometheus.yml`
-- `deploy/grafana/dashboards/nanoinfer-overview.json`
-- `docs/M10_ONLINE_BENCHMARK_REPORT.zh-CN.md`
-- `artifacts/m10_online_benchmark/ONLINE_BENCHMARK_REPORT.md`
-- `artifacts/m10_online_benchmark/comparison_qwen25_rtx5060_v2.json`
-- `artifacts/m10_online_benchmark/nanoinfer_qwen25_rtx5060_v2_diagnostics.json`
-- `src/nanoinfer/online_benchmark.py`
-- `tests/test_online_benchmark.py`
-- `scripts/run_online_benchmark.py`
-- `scripts/generate_online_benchmark_report.py`
+- `docs/FINAL_OPTIMIZATION_RELEASE_REPORT.zh-CN.md`
 - `docs/ROADMAP.md`
 - `docs/LEARNING_PLAN.md`
+- `artifacts/final_release/final_repeated_qwen25_rtx5060_v2.json`
+- `docs/M12_RAGGED_PAGED_DECODE_OPTIMIZATION_REPORT.zh-CN.md`
+- `docs/M12_PREFILL_LAST_LOGITS_OPTIMIZATION_REPORT.zh-CN.md`
+- `docs/M12_PREFIX_CACHE_OPTIMIZATION_REPORT.zh-CN.md`
