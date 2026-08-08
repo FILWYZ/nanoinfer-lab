@@ -10,7 +10,8 @@
 | M1 HF/Qwen 接入 | 已通过 | Qwen2.5-0.5B / Qwen3-0.6B Transformers Oracle |
 | M2 GQA/BF16/Sampling | 已通过 | MHA/GQA/MQA、Q/K Norm、BF16 和 Sampling 测试 |
 | M3 Paged KV Cache | 工程已通过；待教学验收 | Fixed/Paged 对齐、Block 生命周期、OOM 回滚、容量/延迟 Artifact |
-| M4 Request Scheduler | 下一工程阶段 | 尚未开始 |
+| M4 Request Scheduler | 工程已通过；统一教学待后续 | FCFS、三重 Admission、终态释放与 RTX 5060 Artifact |
+| M5 Continuous Batching | 下一工程阶段 | 尚未开始 |
 
 ## M3 最终结果
 
@@ -32,30 +33,41 @@ token 的实测：
 - 普通和 `CUDA_LAUNCH_BLOCKING=1`：均为 `106 passed, 13 subtests passed`；
 - Ruff 静态检查通过。
 
+## M4 最终结果
+
+- Request 六状态、Waiting/Running Queue 和严格 FCFS 已实现；
+- Batch、Token、KV 三重预算均在模型执行前生效；
+- Paged KV 使用 `ceil((prompt + max_new) / block_size) × block_size` 最坏长度预留；
+- 200 轮、每轮 8 请求：Schedule P50 `7.618 μs`、P95 `11.086 μs`；
+- 故障请求转为 FAILED 后 reserved KV、allocated blocks、used tokens 全部归零；
+- 普通和 `CUDA_LAUNCH_BLOCKING=1` 均为 `117 passed, 13 subtests passed`。
+
 ## 工程状态与学习状态
 
-M3 的代码、测试、服务器实测与技术文档已经完成；个人掌握状态尚未检测，因此只标记
-“工程已通过”，不标记“已掌握”。后续教学仍遵守：完整知识讲解 → 统一检测 → 根据回答
-纠错 → 面试标准回答模板。
+M3/M4 的代码、测试、服务器实测与技术文档已经完成；按当前约定先连续推进主体优化，
+个人掌握状态均未检测，因此只标记“工程已通过”，不标记“已掌握”。
 
 ## 下一步
 
-下一工程阶段为 M4 Request Scheduler：
+下一工程阶段为 M5 Continuous Batching：
 
-1. Request 数据结构与 WAITING/RUNNING/终态状态机；
-2. Waiting Queue / Running Queue 与 FCFS；
-3. `max_batch_size`、`max_num_tokens`、KV free blocks 三重约束；
-4. Token Budget 与 Admission Control；
-5. FINISHED/CANCELLED/TIMEOUT/FAILED 的统一资源释放；
-6. Queue latency、请求计数和 KV utilization 指标；
-7. 故障注入和无资源泄漏门禁。
+1. iteration 级 ScheduledBatch；
+2. 不同 logical length 的 Running Request；
+3. 新请求动态加入与完成请求动态退出；
+4. Prefill/Decode 混合调度；
+5. 请求完成后的 KV Block 即时回收；
+6. Batch size、request/token throughput 和 queue latency 基准。
 
 ## 证据入口
 
 - `docs/M3_PAGED_KV_OPTIMIZATION_REPORT.zh-CN.md`
+- `docs/M4_REQUEST_SCHEDULER_OPTIMIZATION_REPORT.zh-CN.md`
 - `artifacts/m3_paged_kv/paged_kv_rtx5060_fp16.json`
 - `artifacts/m3_paged_kv/paged_kv_rtx5060_fp16_v2.json`
 - `tests/test_paged_cache.py`
 - `scripts/run_paged_kv_validation.py`
+- `artifacts/m4_scheduler/scheduler_rtx5060_fp16_v1.json`
+- `tests/test_scheduler.py`
+- `scripts/run_scheduler_validation.py`
 - `docs/ROADMAP.md`
 - `docs/LEARNING_PLAN.md`

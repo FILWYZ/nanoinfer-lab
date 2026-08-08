@@ -12,7 +12,8 @@ Prefill、单 token Decode、Fixed/Paged KV Cache 和可配置 Sampling，并使
 自定义 CUDA 融合算子优化 FP16 Cached Decode。
 
 当前已完成 Hugging Face/Qwen 接入以及 Paged KV 的 BlockPool、Allocator、BlockTable、
-Request KV 状态、事务回滚和容量指标。下一工程阶段是 Request Scheduler；执行顺序与
+Request KV 状态、事务回滚和容量指标，并完成 FCFS Request Scheduler、三重 Admission
+Budget 与终态资源释放。下一工程阶段是 Continuous Batching；执行顺序与
 完成门禁见 [ROADMAP.md](./docs/ROADMAP.md)，教学与个人验收顺序见
 [LEARNING_PLAN.md](./docs/LEARNING_PLAN.md)。
 
@@ -27,7 +28,7 @@ Request KV 状态、事务回滚和容量指标。下一工程阶段是 Request 
 验证结果：
 
 - 6 组 B/P Shape Sweep：Cached 相对 Full-Prefix TPOT 提速 `3.07-3.65x`；
-- 106/106 全量测试及 13 个参数化子测试在普通与
+- 117/117 全量测试及 13 个参数化子测试在普通与
   `CUDA_LAUNCH_BLOCKING=1` 模式均通过；
 - 21/21 自定义算子通过 Compute Sanitizer memcheck，`0 errors`；
 - MiniMind 同权重 Full-Prefix 作为外部正确性 Oracle。
@@ -60,6 +61,8 @@ Request KV 状态、事务回滚和容量指标。下一工程阶段是 Request 
 - `[layers, blocks, Hkv, block_size, head_dim]` Paged KV Block Pool；
 - BlockAllocator、BlockTable、RequestKVState、事务式 append/abort 和 OOM 回滚；
 - Fixed/Paged 运行时选择以及 utilization、reservation efficiency、物理字节指标；
+- Request 状态机、Waiting/Running Queue、严格 FCFS 与 Batch/Token/KV Admission；
+- FINISHED/CANCELLED/TIMEOUT/FAILED 的统一 Slot、Block 和 Reservation 释放；
 - EOS、PAD、最大新 token、finish reason 与异常回收。
 - Greedy、Temperature、Top-K、Top-P、Repetition Penalty、多 EOS、Stop token
   sequence 与可复现随机种子。
@@ -212,6 +215,7 @@ NanoInfer/
 - [HF/Qwen 真实模型验证](./docs/HF_QWEN_VALIDATION.md)
 - [HF/Qwen 阶段优化报告](./docs/PHASE1_HF_QWEN_OPTIMIZATION_REPORT.zh-CN.md)
 - [M3 Paged KV 优化工程报告](./docs/M3_PAGED_KV_OPTIMIZATION_REPORT.zh-CN.md)
+- [M4 Request Scheduler 优化报告](./docs/M4_REQUEST_SCHEDULER_OPTIMIZATION_REPORT.zh-CN.md)
 - [后续工程 Roadmap](./docs/ROADMAP.md)
 - [模块化学习计划](./docs/LEARNING_PLAN.md)
 - [结构化优化汇总](./artifacts/day07_rmsnorm/optimization_summary.json)
@@ -224,7 +228,8 @@ NanoInfer/
 - Cached batch 要求所有 slot 逻辑长度相同；
 - Paged KV 已完成正确性与容量管理基线，但 Attention 前仍会 materialize 连续 K/V，
   尚无直接消费 BlockTable 的 Paged Attention CUDA Kernel；
-- 尚无 mixed-length/Continuous Batching、Scheduler、网络 API、量化、CUDA Graph 或多 GPU；
+- Scheduler 已完成 FCFS 准入和单请求执行桥接，但尚无 iteration 级动态 Batch；
+- 尚无 mixed-length/Continuous Batching、网络 API、量化、CUDA Graph 或多 GPU；
 - CUDA 快路径面向 contiguous FP16，其余情况走 Reference fallback；
 - 既有性能基准使用 synthetic token IDs，不包含 tokenizer、网络与排队时间；真实
   Qwen 已完成正确性验证，但尚未完成在线 Serving 性能基准；

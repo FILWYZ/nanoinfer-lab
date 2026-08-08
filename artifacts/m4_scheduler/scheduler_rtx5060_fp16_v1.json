@@ -1,0 +1,204 @@
+{
+  "environment": {
+    "torch": "2.13.0+cu130",
+    "torch_cuda": "13.0",
+    "device": "cuda:0",
+    "device_name": "NVIDIA GeForce RTX 5060",
+    "dtype": "float16"
+  },
+  "model": {
+    "vocab_size": 128,
+    "hidden_size": 64,
+    "intermediate_size": 192,
+    "num_hidden_layers": 2,
+    "num_attention_heads": 4,
+    "num_key_value_heads": 2,
+    "max_position_embeddings": 32,
+    "rope_theta": 10000.0,
+    "rms_norm_eps": 1e-06,
+    "tie_word_embeddings": true,
+    "dropout": 0.0,
+    "attention_head_dim": null,
+    "attention_bias": false,
+    "qk_norm": false,
+    "rope_style": "interleaved"
+  },
+  "token_budget_fcfs": {
+    "workload": [
+      {
+        "request_id": "r1",
+        "prompt_tokens": 6,
+        "max_new_tokens": 2
+      },
+      {
+        "request_id": "r2",
+        "prompt_tokens": 5,
+        "max_new_tokens": 3
+      },
+      {
+        "request_id": "r3",
+        "prompt_tokens": 4,
+        "max_new_tokens": 4
+      }
+    ],
+    "rounds": [
+      {
+        "admitted_request_ids": [
+          "r1"
+        ],
+        "batch_token_count": 6,
+        "block_reason": "token_budget",
+        "waiting_requests": 2,
+        "running_requests": 1,
+        "reserved_kv_tokens": 8,
+        "free_kv_tokens": 24
+      },
+      {
+        "admitted_request_ids": [
+          "r2",
+          "r3"
+        ],
+        "batch_token_count": 9,
+        "block_reason": "none",
+        "waiting_requests": 0,
+        "running_requests": 2,
+        "reserved_kv_tokens": 16,
+        "free_kv_tokens": 16
+      }
+    ],
+    "final_snapshot": {
+      "submitted_requests": 3,
+      "waiting_requests": 0,
+      "running_requests": 0,
+      "finished_requests": 3,
+      "cancelled_requests": 0,
+      "timeout_requests": 0,
+      "failed_requests": 0,
+      "reserved_kv_tokens": 0,
+      "free_kv_tokens": 32,
+      "kv_reservation_utilization": 0.0,
+      "admission_rounds": 2,
+      "admitted_requests": 3,
+      "queue_latencies_s": [
+        0.05,
+        0.099,
+        0.098
+      ]
+    },
+    "final_cache_metrics": {
+      "backend": "paged",
+      "total_capacity_tokens": 32,
+      "allocated_capacity_tokens": 0,
+      "used_tokens": 0,
+      "free_capacity_tokens": 32,
+      "total_blocks": 8,
+      "allocated_blocks": 0,
+      "free_blocks": 8,
+      "utilization": 0.0,
+      "reservation_efficiency": 0.0,
+      "physical_bytes": 8192
+    }
+  },
+  "kv_admission": {
+    "first_decision": {
+      "admitted_request_ids": [
+        "large"
+      ],
+      "batch_token_count": 4,
+      "block_reason": "kv_capacity",
+      "waiting_requests": 1,
+      "running_requests": 1,
+      "reserved_kv_tokens": 12,
+      "free_kv_tokens": 4
+    },
+    "second_decision": {
+      "admitted_request_ids": [
+        "blocked"
+      ],
+      "batch_token_count": 4,
+      "block_reason": "none",
+      "waiting_requests": 0,
+      "running_requests": 1,
+      "reserved_kv_tokens": 8,
+      "free_kv_tokens": 8
+    },
+    "final_snapshot": {
+      "submitted_requests": 2,
+      "waiting_requests": 0,
+      "running_requests": 0,
+      "finished_requests": 2,
+      "cancelled_requests": 0,
+      "timeout_requests": 0,
+      "failed_requests": 0,
+      "reserved_kv_tokens": 0,
+      "free_kv_tokens": 16,
+      "kv_reservation_utilization": 0.0,
+      "admission_rounds": 2,
+      "admitted_requests": 2,
+      "queue_latencies_s": [
+        0.0,
+        0.0
+      ]
+    },
+    "final_cache_metrics": {
+      "backend": "paged",
+      "total_capacity_tokens": 16,
+      "allocated_capacity_tokens": 0,
+      "used_tokens": 0,
+      "free_capacity_tokens": 16,
+      "total_blocks": 4,
+      "allocated_blocks": 0,
+      "free_blocks": 4,
+      "utilization": 0.0,
+      "reservation_efficiency": 0.0,
+      "physical_bytes": 4096
+    }
+  },
+  "failure_cleanup": {
+    "failure_observed": true,
+    "request_status": "failed",
+    "scheduler_snapshot": {
+      "submitted_requests": 1,
+      "waiting_requests": 0,
+      "running_requests": 0,
+      "finished_requests": 0,
+      "cancelled_requests": 0,
+      "timeout_requests": 0,
+      "failed_requests": 1,
+      "reserved_kv_tokens": 0,
+      "free_kv_tokens": 16,
+      "kv_reservation_utilization": 0.0,
+      "admission_rounds": 1,
+      "admitted_requests": 1,
+      "queue_latencies_s": [
+        5.798996426165104e-06
+      ]
+    },
+    "cache_metrics": {
+      "backend": "paged",
+      "total_capacity_tokens": 16,
+      "allocated_capacity_tokens": 0,
+      "used_tokens": 0,
+      "free_capacity_tokens": 16,
+      "total_blocks": 4,
+      "allocated_blocks": 0,
+      "free_blocks": 4,
+      "utilization": 0.0,
+      "reservation_efficiency": 0.0,
+      "physical_bytes": 4096
+    }
+  },
+  "decision_overhead": {
+    "rounds": 200,
+    "requests_per_round": 8,
+    "p50_us": 7.618,
+    "p95_us": 11.086,
+    "max_us": 109.415
+  },
+  "interpretation": {
+    "reservation_policy": "worst_case_prompt_plus_max_new_tokens",
+    "fcfs_head_of_line_bypass": false,
+    "chunked_prefill_supported": false,
+    "next_dependency": "continuous batching execution loop"
+  }
+}

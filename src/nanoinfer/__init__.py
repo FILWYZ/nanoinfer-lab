@@ -1,8 +1,8 @@
 """NanoInfer reference runtime."""
 
-from .comparison import ComparisonReport, compare_tensors
 from .baseline import BaselineResult, CachedBaselineResult
 from .cache import CacheSnapshot, KVCacheBackend, KVCacheMetrics, KVCacheStorage
+from .comparison import ComparisonReport, compare_tensors
 from .config import (
     ModelConfig,
     NanoInferConfig,
@@ -36,6 +36,15 @@ from .paged_cache import (
     PagedKVCacheStorage,
     RequestKVState,
 )
+from .scheduler import (
+    AdmissionBlockReason,
+    FCFSScheduler,
+    Request,
+    RequestStatus,
+    SchedulerConfig,
+    SchedulerDecision,
+    SchedulerSnapshot,
+)
 from .weights import (
     LoadReport,
     WeightLoadError,
@@ -46,19 +55,21 @@ from .weights import (
 )
 
 __all__ = [
-    "ComparisonReport",
+    "AdmissionBlockReason",
     "BaselineResult",
-    "CachedBaselineResult",
+    "BlockAllocator",
+    "BlockTable",
     "CacheSnapshot",
+    "CachedBaselineResult",
     "CachedForwardOutput",
+    "ComparisonReport",
+    "FCFSScheduler",
     "FinishReason",
     "GenerationConfig",
     "GenerationResult",
     "HFModelMetadata",
     "HFTokenizer",
     "HuggingFaceAssetError",
-    "BlockAllocator",
-    "BlockTable",
     "KVBlockPool",
     "KVCacheBackend",
     "KVCacheMetrics",
@@ -69,8 +80,13 @@ __all__ = [
     "NanoInferModel",
     "PagedKVCacheStorage",
     "ReferenceExecutor",
-    "RuntimeConfig",
+    "Request",
     "RequestKVState",
+    "RequestStatus",
+    "RuntimeConfig",
+    "SchedulerConfig",
+    "SchedulerDecision",
+    "SchedulerSnapshot",
     "UnsupportedConfigurationError",
     "WeightLoadError",
     "adapt_hf_config",
@@ -78,12 +94,12 @@ __all__ = [
     "adapt_minimind_state_dict",
     "compare_tensors",
     "discover_safetensor_files",
+    "generate",
+    "greedy_generate",
     "load_hf_config",
     "load_hf_tokenizer",
     "load_hf_weights_strict",
     "load_minimind_weights_strict",
     "load_safetensors_state_dict",
-    "generate",
-    "greedy_generate",
     "sample_next_tokens",
 ]

@@ -16,7 +16,15 @@
 工程状态与个人掌握状态分开记录。代码测试通过只代表“工程完成”；只有完成检测和
 纠错，才代表“已掌握”。
 
-## 当前课程：Paged KV Cache（工程已通过，教学待开始）
+## 当前安排：主体工程连续优化，完成后统一教学
+
+用户已明确要求先完成后续主体优化，再统一进行讲解、检测、纠错和面试模板。因此当前
+不穿插个人检测，但每个工程模块仍同步技术报告、证据和未来教学问题，避免后续无法复盘。
+
+当前工程进度：M3 Paged KV 与 M4 Request Scheduler 已通过，下一阶段为 M5 Continuous
+Batching。
+
+## 待统一教学模块：Paged KV Cache
 
 本模块已有完整可运行垂直链路、Fixed/Paged 数值 Oracle、OOM/异常回滚测试和 RTX 5060
 容量/延迟 Artifact。教学入口为
@@ -31,6 +39,16 @@
 5. 全部讲解完成后统一检测；
 6. 根据回答纠错；
 7. 纠错完成后给 30 秒、2 分钟和追问版面试模板。
+
+个人掌握状态：**未检测，不标记已掌握**。
+
+## 待统一教学模块：Request Scheduler
+
+工程材料：
+[M4 Request Scheduler 优化报告](./M4_REQUEST_SCHEDULER_OPTIMIZATION_REPORT.zh-CN.md)。
+
+后续讲解覆盖 Request 状态机、Waiting/Running Queue、严格 FCFS、Batch/Token/KV 三重
+预算、最坏长度 KV Reservation、终态资源释放、Queue Latency 和 Scheduler 开销边界。
 
 个人掌握状态：**未检测，不标记已掌握**。
 

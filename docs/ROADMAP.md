@@ -10,8 +10,9 @@
 `M0` 已完成：严格 MiniMind 权重加载、Full-Prefix、Prefill、单 token Decode、固定
 Slot KV Cache、Greedy Generation、FP16 CUDA 融合算子和 RTX 5060 性能证据。
 
-当前工程检查点：`M1/M2/M3` 已通过，下一工程阶段是 `M4 Request Scheduler`。
-M3 的代码、故障测试、容量指标与 RTX 5060 Artifact 已完成，个人教学验收仍单独记录。
+当前工程检查点：`M1/M2/M3/M4` 已通过，下一工程阶段是
+`M5 Continuous Batching`。按当前约定先连续完成主体优化，再统一进行模块教学、检测、
+纠错和面试模板。
 
 ## 主线里程碑
 
@@ -20,7 +21,7 @@ M3 的代码、故障测试、容量指标与 RTX 5060 Artifact 已完成，个�
 | M1 | HF Config、safetensors、tokenizer、Llama/Qwen Adapter | Qwen2.5-0.5B 与 Qwen3-0.6B 本地资产可加载；与 Transformers Full-Prefix/Cached logits 对齐 | 已通过 |
 | M2 | GQA/MQA、显式 head_dim、Q/K Norm、BF16、Sampling | MHA/GQA/MQA 单测；两款 Qwen 实测；Temperature/Top-K/Top-P/Repetition/EOS/Stop 可复现 | 已通过 |
 | M3 | Paged KV Cache | KVBlockPool、Allocator、BlockTable、Request KV 状态的 allocate/append/free/reuse 全部通过故障测试 | 工程已通过；待教学验收 |
-| M4 | Request Scheduler | WAITING/RUNNING/终态；FCFS、Token Budget、Batch/Token/KV 三重容量约束和资源释放 | 未开始 |
+| M4 | Request Scheduler | WAITING/RUNNING/终态；FCFS、Token Budget、Batch/Token/KV 三重容量约束和资源释放 | 工程已通过；统一教学待后续 |
 | M5 | Continuous Batching | mixed length、动态加入/退出、Prefill/Decode 混合、完成即回收；吞吐与排队基准 | 未开始 |
 | M6 | CUDA Graph | B1/B2/B4/B8/B16 静态 Bucket；Dispatcher；Eager/Graph 的 Launch、TPOT A/B | 未开始 |
 | M7 | OpenAI Serving | `/v1/chat/completions`、`/v1/completions`、`/v1/models`、health、metrics、SSE；Runner/API 解耦 | 未开始 |
