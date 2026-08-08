@@ -14,7 +14,6 @@ import torch
 
 from nanoinfer.server import build_hf_server
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 

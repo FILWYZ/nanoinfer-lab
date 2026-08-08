@@ -30,6 +30,7 @@ with the commands in [VALIDATION.md](../docs/VALIDATION.md).
 | `m9_observability/qwen25_observability_rtx5060_v1.json` | Qwen2.5 BF16 请求时间线、Prometheus 指标面、Grafana Dashboard 与资源终态 |
 | `m10_online_benchmark/comparison_qwen25_rtx5060_v2.json` | 同合同 NanoInfer/Transformers/vLLM 四档 open-loop 合并对比 |
 | `m10_online_benchmark/nanoinfer_qwen25_rtx5060_v2_diagnostics.json` | NanoInfer 每档 Batch/Prefill/Decode/Graph 饱和诊断 |
+| `m11_deployment/deployment_rtx5060_wsl_v1.json` | RTX 5060 WSL 部署静态契约、GPU 环境与 Docker live gate 状态 |
 
 Asset hashes, environment and interpretation for the four real-model reports are
 documented in [HF_QWEN_VALIDATION.md](../docs/HF_QWEN_VALIDATION.md).
@@ -47,6 +48,8 @@ CUDA Graph 与 OpenAI Serving 的证据和边界分别见
 和 [M9_OBSERVABILITY_OPTIMIZATION_REPORT.zh-CN.md](../docs/M9_OBSERVABILITY_OPTIMIZATION_REPORT.zh-CN.md)。
 在线压测合同、四后端结果和 Profile 归因见
 [M10_ONLINE_BENCHMARK_REPORT.zh-CN.md](../docs/M10_ONLINE_BENCHMARK_REPORT.zh-CN.md)。
+部署拓扑、安全边界和当前 live gate 见
+[M11_DEPLOYMENT_ENGINEERING_REPORT.zh-CN.md](../docs/M11_DEPLOYMENT_ENGINEERING_REPORT.zh-CN.md)。
 
 ## Interpretation rules
 

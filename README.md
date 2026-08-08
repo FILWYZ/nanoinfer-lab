@@ -16,8 +16,9 @@ Request KV 状态、事务回滚和容量指标，并完成 FCFS Request Schedul
 Budget、终态资源释放、Grouped Continuous Batching，以及 Batch×Context CUDA Graph
 Dispatcher；现在还具备异步 Request Manager、OpenAI-compatible API 和 SSE。生产级
 请求治理、Prometheus/Grafana Observability 与 Online Benchmark 已形成代码、故障矩阵、
-真实 Qwen/RTX 5060 证据和 vLLM 公平对比；下一阶段为部署工程，其中 SSE
-client-disconnect 门禁仍待授权复跑。执行顺序与
+真实 Qwen/RTX 5060 证据和 vLLM 公平对比；部署工程现已形成多阶段 GPU 镜像、Compose、
+CPU/CUDA 分层 CI 与可重复配置，下一阶段为 Profile 指向的 Ragged Paged Decode。其中
+容器 live gate 受服务器缺少 Docker daemon 阻塞，SSE client-disconnect 门禁仍待授权复跑。执行顺序与
 完成门禁见 [ROADMAP.md](./docs/ROADMAP.md)，教学与个人验收顺序见
 [LEARNING_PLAN.md](./docs/LEARNING_PLAN.md)。
 
@@ -186,6 +187,9 @@ PYTHONPATH=src python scripts/run_performance_baseline.py \
 
 完整测试矩阵、MiniMind Oracle 接入、阻塞回归和 Compute Sanitizer 命令见
 [VALIDATION.md](./docs/VALIDATION.md)。
+
+Docker Compose、Prometheus 和 Grafana 的启动方式见
+[DEPLOYMENT.zh-CN.md](./docs/DEPLOYMENT.zh-CN.md)。
 
 ## 性能工程结论
 

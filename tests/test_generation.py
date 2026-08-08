@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from dataclasses import asdict
 import os
-from pathlib import Path
 import sys
 import unittest
+from dataclasses import asdict
+from pathlib import Path
 from unittest import mock
 
 import torch
@@ -19,8 +19,10 @@ from nanoinfer.generation import (
 from nanoinfer.model import NanoInferModel
 from nanoinfer.weights import load_minimind_weights_strict
 
-
-MINIMIND_ROOT = Path(os.environ.get("MINIMINDLAB_ROOT", ""))
+MINIMIND_ROOT_VALUE = os.environ.get("MINIMINDLAB_ROOT")
+if MINIMIND_ROOT_VALUE is None:
+    raise unittest.SkipTest("MINIMINDLAB_ROOT is not configured")
+MINIMIND_ROOT = Path(MINIMIND_ROOT_VALUE)
 if not MINIMIND_ROOT.is_dir():
     raise unittest.SkipTest(
         "MINIMINDLAB_ROOT must point to the MiniMindLab project for integration tests"
@@ -192,13 +194,12 @@ class GreedyGenerationTest(unittest.TestCase):
             executor,
             "decode",
             side_effect=RuntimeError("injected decode failure"),
-        ):
-            with self.assertRaisesRegex(RuntimeError, "injected"):
-                greedy_generate(
-                    executor,
-                    prompt,
-                    GenerationConfig(max_new_tokens=3),
-                )
+        ), self.assertRaisesRegex(RuntimeError, "injected"):
+            greedy_generate(
+                executor,
+                prompt,
+                GenerationConfig(max_new_tokens=3),
+            )
         self.assert_slots_reusable(executor, 1)
 
     @unittest.skipUnless(torch.cuda.is_available(), "CUDA is required")

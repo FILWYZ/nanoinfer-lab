@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from dataclasses import asdict
 import os
-from pathlib import Path
 import sys
 import unittest
+from dataclasses import asdict
+from pathlib import Path
 
 import torch
 
@@ -14,8 +14,10 @@ from nanoinfer.config import ModelConfig
 from nanoinfer.model import NanoInferModel
 from nanoinfer.weights import load_minimind_weights_strict
 
-
-MINIMIND_ROOT = Path(os.environ.get("MINIMINDLAB_ROOT", ""))
+MINIMIND_ROOT_VALUE = os.environ.get("MINIMINDLAB_ROOT")
+if MINIMIND_ROOT_VALUE is None:
+    raise unittest.SkipTest("MINIMINDLAB_ROOT is not configured")
+MINIMIND_ROOT = Path(MINIMIND_ROOT_VALUE)
 if not MINIMIND_ROOT.is_dir():
     raise unittest.SkipTest(
         "MINIMINDLAB_ROOT must point to the MiniMindLab project for integration tests"

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 import math
-from statistics import fmean, median
 import time
-from typing import Callable, Literal
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from statistics import fmean, median
+from typing import Literal
 
 import torch
 
@@ -159,8 +160,8 @@ def _run_cached_once(
         decode_latencies: list[float] = []
         for _ in range(output_tokens - 1):
             next_token_ids, elapsed_ms = _timed_call(
-                lambda: executor.decode(
-                    next_token_ids,
+                lambda current_token_ids=next_token_ids: executor.decode(
+                    current_token_ids,
                     slots,
                     trusted_token_ids=trusted_decode_tokens,
                 ).last_logits.argmax(dim=-1, keepdim=True),
@@ -197,8 +198,8 @@ def _run_full_prefix_once(
     for _ in range(output_tokens - 1):
         tokens = torch.cat((tokens, next_token_ids), dim=1)
 
-        def next_token() -> torch.Tensor:
-            return executor.forward_full_prefix(tokens)[:, -1, :].argmax(
+        def next_token(current_tokens: torch.Tensor = tokens) -> torch.Tensor:
+            return executor.forward_full_prefix(current_tokens)[:, -1, :].argmax(
                 dim=-1,
                 keepdim=True,
             )

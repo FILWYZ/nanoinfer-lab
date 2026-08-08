@@ -1,0 +1,93 @@
+name: nanoinfer
+
+services:
+  nanoinfer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        CUDA_ARCH_LIST: ${NANOINFER_CUDA_ARCH_LIST:-12.0}
+    image: nanoinfer:${NANOINFER_IMAGE_TAG:-local}
+    command:
+      - --model-path
+      - /models/model
+      - --model-id
+      - ${NANOINFER_MODEL_ID:-qwen2.5-0.5b-nanoinfer}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --device
+      - cuda:0
+      - --dtype
+      - ${NANOINFER_DTYPE:-bfloat16}
+      - --max-batch-size
+      - ${NANOINFER_MAX_BATCH_SIZE:-16}
+      - --max-sequence-length
+      - ${NANOINFER_MAX_SEQUENCE_LENGTH:-128}
+      - --cache-capacity-tokens
+      - ${NANOINFER_CACHE_CAPACITY_TOKENS:-4096}
+      - --max-num-tokens
+      - ${NANOINFER_MAX_NUM_TOKENS:-4096}
+      - --max-queue-size
+      - ${NANOINFER_MAX_QUEUE_SIZE:-128}
+      - --request-timeout
+      - ${NANOINFER_REQUEST_TIMEOUT:-60}
+      - --shutdown-grace
+      - ${NANOINFER_SHUTDOWN_GRACE:-30}
+      - --graph-mode
+      - ${NANOINFER_GRAPH_MODE:-auto}
+    gpus: all
+    ports:
+      - ${NANOINFER_PORT:-8000}:8000
+    volumes:
+      - ${NANOINFER_MODEL_DIR:-../models/Qwen2.5-0.5B}:/models/model:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)
+      interval: 10s
+      timeout: 3s
+      start_period: 90s
+      retries: 6
+
+  prometheus:
+    image: prom/prometheus:v3.5.5
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    ports:
+      - ${PROMETHEUS_PORT:-9090}:9090
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      nanoinfer:
+        condition: service_healthy
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-nanoinfer}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - ${GRAFANA_PORT:-3000}:3000
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:

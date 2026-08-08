@@ -19,7 +19,6 @@ from nanoinfer.huggingface import (
 from nanoinfer.model import NanoInferModel
 from nanoinfer.weights import load_hf_weights_strict
 
-
 DTYPES = {
     "float32": torch.float32,
     "float16": torch.float16,

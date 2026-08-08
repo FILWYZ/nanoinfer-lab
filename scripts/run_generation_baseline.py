@@ -4,11 +4,10 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict
 import json
-from pathlib import Path
 import sys
-
+from dataclasses import asdict
+from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = PROJECT_ROOT / "src"
@@ -41,10 +40,10 @@ def main() -> None:
     sys.path.insert(0, str(minimind_root))
 
     import torch
-
     from experiments.day01_tokenizer_and_shapes import TinyConfig
     from experiments.day03_training_and_checkpoint import TinyDecoderLM
     from experiments.day04_generation import greedy_generate_full_prefix
+
     from nanoinfer.config import ModelConfig, RuntimeConfig
     from nanoinfer.executor import ReferenceExecutor
     from nanoinfer.generation import GenerationConfig, greedy_generate

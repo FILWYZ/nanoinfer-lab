@@ -9,7 +9,6 @@ import torch
 
 from .rope import apply_rope
 
-
 try:
     from . import _C  # noqa: F401
 except ImportError:

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "stage": "M11 deployment engineering",
+  "timestamp_utc": "2026-08-08T14:58:29.381750+00:00",
+  "host": {
+    "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "torch": "2.13.0+cu130",
+    "torch_cuda": "13.0",
+    "cuda_available": true,
+    "gpu": "NVIDIA GeForce RTX 5060"
+  },
+  "deployment": {
+    "services": [
+      "grafana",
+      "nanoinfer",
+      "prometheus"
+    ],
+    "docker_version": null,
+    "compose_version": null,
+    "live_compose_validated": false,
+    "live_compose_blocker": "Docker Engine / Compose is unavailable on this WSL host"
+  },
+  "static_contracts": {
+    "passed": true,
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ".....\n----------------------------------------------------------------------\nRan 5 tests in 0.007s\n\nOK"
+  }
+}

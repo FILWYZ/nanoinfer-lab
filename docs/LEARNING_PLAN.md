@@ -23,7 +23,8 @@
 
 当前工程进度：M3 Paged KV、M4 Request Scheduler、M5 Grouped Continuous Batching、
 M6 CUDA Graph、M7 OpenAI Serving 与 M9 Observability 已通过；M8 请求治理的一项 SSE
-断连门禁待授权复跑；M10 Online Benchmark 已通过，下一阶段为 M11 部署工程。
+断连门禁待授权复跑；M10 Online Benchmark 已通过；M11 部署实现与静态契约已通过，
+live Compose 受服务器缺少 Docker daemon 阻塞。当前工程阶段为 M12 Ragged Paged Decode。
 
 ## 待统一教学模块：Paged KV Cache
 

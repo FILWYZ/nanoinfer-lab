@@ -37,6 +37,7 @@ def main() -> None:
     args = parse_args()
 
     import torch
+
     from nanoinfer.baseline import torch_dtype_from_name
     from nanoinfer.config import ModelConfig, RuntimeConfig
     from nanoinfer.continuous_batching import ContinuousBatchEngine

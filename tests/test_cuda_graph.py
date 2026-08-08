@@ -4,6 +4,7 @@ import unittest
 from unittest import mock
 
 import torch
+
 from nanoinfer.config import ModelConfig, RuntimeConfig
 from nanoinfer.continuous_batching import ContinuousBatchEngine
 from nanoinfer.cuda_graph import CUDAGraphDecodeDispatcher

@@ -4,13 +4,12 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
 import os
-from pathlib import Path
 import shlex
 import subprocess
 import sys
-
+from datetime import UTC, datetime
+from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -84,7 +83,7 @@ def main() -> None:
 
     sections = [
         "NanoInfer server validation",
-        f"timestamp_utc={datetime.now(timezone.utc).isoformat()}",
+        f"timestamp_utc={datetime.now(UTC).isoformat()}",
         f"python={sys.executable}",
         f"project={PROJECT_ROOT}",
         f"minimind={minimind_root}",
