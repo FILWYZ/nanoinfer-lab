@@ -19,6 +19,7 @@ def build_engine(
     max_num_tokens: int = 16,
     device: str = "cpu",
     dtype: torch.dtype = torch.float32,
+    prefill_chunk_size: int | None = None,
 ) -> ContinuousBatchEngine:
     model_config = ModelConfig(
         vocab_size=32,
@@ -48,10 +49,56 @@ def build_engine(
             max_num_tokens=max_num_tokens,
         ),
     )
-    return ContinuousBatchEngine(scheduler)
+    return ContinuousBatchEngine(
+        scheduler,
+        prefill_chunk_size=prefill_chunk_size,
+    )
 
 
 class ContinuousBatchingTest(unittest.TestCase):
+    def test_chunked_prefill_advances_cache_without_emitting_early_token(self) -> None:
+        engine = build_engine(max_batch_size=1, prefill_chunk_size=2)
+        engine.submit("chunked", (1, 2, 3, 4, 5), max_new_tokens=1)
+        first = engine.step()
+        self.assertEqual(first.output_tokens, 0)
+        self.assertEqual(first.prefill_groups[0].input_token_count, 2)
+        self.assertEqual(first.running_request_ids, ("chunked",))
+        request = engine.scheduler.get_request("chunked")
+        self.assertEqual(engine.executor.cache.snapshot((request.slot_id,)).lengths, (2,))
+        second = engine.step()
+        self.assertEqual(second.output_tokens, 0)
+        self.assertEqual(second.prefill_groups[0].cache_length_before, 2)
+        third = engine.step()
+        self.assertEqual(third.output_tokens, 1)
+        self.assertEqual(third.finished_request_ids, ("chunked",))
+        self.assertEqual(engine.request_state("chunked").output_token_count, 1)
+        self.assertEqual(engine.executor.cache.metrics().allocated_blocks, 0)
+
+    def test_chunked_prefill_generation_matches_one_shot(self) -> None:
+        torch.manual_seed(20260808)
+        one_shot = build_engine(max_batch_size=1)
+        chunked = build_engine(max_batch_size=1, prefill_chunk_size=2)
+        chunked.executor.model.load_state_dict(one_shot.executor.model.state_dict())
+        prompt = (1, 2, 3, 4, 5)
+        one_shot.submit("request", prompt, max_new_tokens=3)
+        chunked.submit("request", prompt, max_new_tokens=3)
+        one_shot.run_until_idle(max_iterations=4)
+        chunked.run_until_idle(max_iterations=6)
+        self.assertEqual(
+            chunked.request_state("request").generated_token_ids,
+            one_shot.request_state("request").generated_token_ids,
+        )
+
+    def test_chunked_prefill_and_decode_share_an_iteration(self) -> None:
+        engine = build_engine(max_batch_size=2, prefill_chunk_size=2)
+        engine.submit("decoding", (1, 2), max_new_tokens=3)
+        engine.step()
+        engine.submit("prefilling", (3, 4, 5, 6), max_new_tokens=1)
+        mixed = engine.step()
+        self.assertEqual(mixed.decode_groups[0].request_ids, ("decoding",))
+        self.assertEqual(mixed.prefill_groups[0].request_ids, ("prefilling",))
+        self.assertEqual(mixed.prefill_groups[0].input_token_count, 2)
+
     def test_same_length_requests_form_real_prefill_and_decode_batches(self) -> None:
         engine = build_engine(max_batch_size=2)
         engine.submit("r1", (1, 2, 3), max_new_tokens=2)

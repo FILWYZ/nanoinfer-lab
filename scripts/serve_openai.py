@@ -28,6 +28,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--cache-capacity-tokens", type=int)
     parser.add_argument("--kv-block-size", type=int, default=16)
     parser.add_argument("--max-num-tokens", type=int, default=512)
+    parser.add_argument("--prefill-chunk-size", type=int)
     parser.add_argument("--max-queue-size", type=int, default=128)
     parser.add_argument("--request-timeout", type=float, default=60.0)
     parser.add_argument("--shutdown-grace", type=float, default=30.0)
@@ -51,6 +52,7 @@ def main() -> None:
         cache_capacity_tokens=args.cache_capacity_tokens,
         kv_block_size=args.kv_block_size,
         max_num_tokens=args.max_num_tokens,
+        prefill_chunk_size=args.prefill_chunk_size,
         graph_mode=args.graph_mode,
         max_queue_size=args.max_queue_size,
         request_timeout_s=args.request_timeout,

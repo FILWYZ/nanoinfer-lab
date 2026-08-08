@@ -70,6 +70,7 @@ CPU/CUDA 分层 CI 与可重复配置，下一阶段为 Profile 指向的 Ragged
 - Request 状态机、Waiting/Running Queue、严格 FCFS 与 Batch/Token/KV Admission；
 - FINISHED/CANCELLED/TIMEOUT/FAILED 的统一 Slot、Block 和 Reservation 释放；
 - iteration 级 Continuous Batch、动态加入/退出、混合 Prefill/Decode 和即时 KV 回收；
+- 可配置 Chunked Prefill 与非空 KV prompt append（短上下文 A/B 负收益，默认关闭）；
 - Paged KV prepare/replay/commit 外部写事务与静态 Tensor BlockTable；
 - B1/B2/B4/B8/B16 × Context Bucket CUDA Graph Dispatcher；
 - 基于逐行 position/BlockTable 的 Ragged Paged Decode 与异长 KV 原子事务；

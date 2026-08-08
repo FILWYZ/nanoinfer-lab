@@ -36,6 +36,7 @@ with the commands in [VALIDATION.md](../docs/VALIDATION.md).
 | `m12_adaptive_decode/adaptive_qwen25_rtx5060_v1.json` | 跨 context bucket 自适应合并的负结果证据（未设为默认） |
 | `m12_prefill_last/prefill_projection_qwen25_rtx5060_v2.json` | P64/P128 仅末 token logits 的延迟、显存和正确性 A/B |
 | `m12_graph_argmax/{logits,argmax}_qwen25_rtx5060_v1.json` | Graph 内收 Argmax 的负结果在线 A/B |
+| `m12_chunked_prefill/{one_shot,chunk32}_qwen25_rtx5060_v1.json` | P40-P64 Chunked Prefill 的负结果在线 A/B |
 
 Asset hashes, environment and interpretation for the four real-model reports are
 documented in [HF_QWEN_VALIDATION.md](../docs/HF_QWEN_VALIDATION.md).
@@ -63,6 +64,8 @@ Prefill 末 token 投影的显存收益与性能边界见
 [M12_PREFILL_LAST_LOGITS_OPTIMIZATION_REPORT.zh-CN.md](../docs/M12_PREFILL_LAST_LOGITS_OPTIMIZATION_REPORT.zh-CN.md)。
 Graph 内 Argmax 未形成真实 fusion 的负结果见
 [M12_GRAPH_ARGMAX_EXPERIMENT.zh-CN.md](../docs/M12_GRAPH_ARGMAX_EXPERIMENT.zh-CN.md)。
+Chunked Prefill 在当前短上下文合同下被关闭的依据见
+[M12_CHUNKED_PREFILL_EXPERIMENT.zh-CN.md](../docs/M12_CHUNKED_PREFILL_EXPERIMENT.zh-CN.md)。
 
 ## Interpretation rules
 

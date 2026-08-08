@@ -105,6 +105,27 @@ class ReferenceExecutor:
             validate_token_values=not trusted_token_ids,
         )
 
+    def extend_prefill(
+        self,
+        input_ids: torch.Tensor,
+        slot_ids: tuple[int, ...],
+        *,
+        last_token_only: bool = True,
+    ) -> CachedForwardOutput:
+        """Append a non-initial prompt chunk to equally advanced requests."""
+
+        if type(last_token_only) is not bool:
+            raise TypeError("last_token_only must be a bool")
+        self.validate_runtime_input(input_ids)
+        if self.cache.common_length(slot_ids) <= 0:
+            raise ValueError("extend_prefill requires a non-empty cache")
+        return self._forward_cached(
+            input_ids,
+            slot_ids,
+            validate_token_values=True,
+            last_token_only=last_token_only,
+        )
+
     def _forward_cached(
         self,
         input_ids: torch.Tensor,

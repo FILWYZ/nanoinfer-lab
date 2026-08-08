@@ -87,6 +87,7 @@ class ContinuousBatchEngine:
         decode_grouping: str = "context_bucket",
         max_context_waste_ratio: float = 1.5,
         prefill_last_token_only: bool = True,
+        prefill_chunk_size: int | None = None,
         greedy_argmax_in_graph: bool = False,
         clock: Callable[[], float] = time.perf_counter,
     ) -> None:
@@ -102,6 +103,10 @@ class ContinuousBatchEngine:
             raise ValueError("max_context_waste_ratio must be at least 1.0")
         if type(prefill_last_token_only) is not bool:
             raise TypeError("prefill_last_token_only must be a bool")
+        if prefill_chunk_size is not None and (
+            type(prefill_chunk_size) is not int or prefill_chunk_size <= 0
+        ):
+            raise ValueError("prefill_chunk_size must be a positive int or None")
         if type(greedy_argmax_in_graph) is not bool:
             raise TypeError("greedy_argmax_in_graph must be a bool")
         if decode_dispatcher is not None and (
@@ -117,6 +122,7 @@ class ContinuousBatchEngine:
         self.decode_grouping = decode_grouping
         self.max_context_waste_ratio = float(max_context_waste_ratio)
         self.prefill_last_token_only = prefill_last_token_only
+        self.prefill_chunk_size = prefill_chunk_size
         self.greedy_argmax_in_graph = greedy_argmax_in_graph
         self._clock = clock
         self._states: dict[str, EngineRequestState] = {}
@@ -160,7 +166,6 @@ class ContinuousBatchEngine:
         started_at = float(self._clock())
         self._iteration += 1
         admission = self.scheduler.schedule()
-        newly_admitted = set(admission.admitted_request_ids)
         finished: list[str] = []
         failed: list[str] = []
         prefill_groups: list[ExecutionGroup] = []
@@ -169,17 +174,32 @@ class ContinuousBatchEngine:
         input_tokens = 0
         processed_requests = 0
 
+        for request_id in admission.admitted_request_ids:
+            request = self.scheduler.get_request(request_id)
+            if request.max_new_tokens == 0:
+                self.scheduler.finish(request_id, "max_new_tokens=0")
+                self._states[request_id].finish_reason = "length"
+                finished.append(request_id)
+
         decode_candidates: list[tuple[str, int, int | None]] = []
+        prefill_candidates: list[tuple[str, int, int]] = []
         for request_id in self.scheduler.running_request_ids():
-            if request_id in newly_admitted:
-                continue
             state = self._states[request_id]
-            if not state.prefilled:
-                raise RuntimeError("existing RUNNING request is not prefilled")
             request = self.scheduler.get_request(request_id)
             if request.slot_id is None:
                 raise RuntimeError("RUNNING request has no cache slot")
             length = self.executor.cache.snapshot((request.slot_id,)).lengths[0]
+            if not state.prefilled:
+                remaining = request.prompt_token_count - length
+                if remaining <= 0:
+                    raise RuntimeError("unfinished Prefill has no prompt tokens remaining")
+                chunk_length = (
+                    remaining
+                    if self.prefill_chunk_size is None
+                    else min(remaining, self.prefill_chunk_size)
+                )
+                prefill_candidates.append((request_id, length, chunk_length))
+                continue
             context_bucket = (
                 self.decode_dispatcher.context_bucket_for(length + 1)
                 if self.decode_dispatcher is not None
@@ -215,30 +235,31 @@ class ContinuousBatchEngine:
                 processed_requests += len(group)
                 output_tokens += generated
 
-        prefill_by_length: dict[int, list[str]] = defaultdict(list)
-        for request_id in admission.admitted_request_ids:
-            request = self.scheduler.get_request(request_id)
-            if request.max_new_tokens == 0:
-                self.scheduler.finish(request_id, "max_new_tokens=0")
-                self._states[request_id].finish_reason = "length"
-                finished.append(request_id)
-                continue
-            prefill_by_length[request.prompt_token_count].append(request_id)
+        prefill_groups_by_shape: dict[tuple[int, int], list[str]] = defaultdict(list)
+        for request_id, start, chunk_length in prefill_candidates:
+            prefill_groups_by_shape[(start, chunk_length)].append(request_id)
 
-        for prompt_length, request_ids in prefill_by_length.items():
+        for (start, chunk_length), request_ids in prefill_groups_by_shape.items():
             group = tuple(request_ids)
             group_started_at = float(self._clock())
-            generated = self._execute_prefill_group(group, finished, failed)
+            generated = self._execute_prefill_group(
+                group,
+                start=start,
+                chunk_length=chunk_length,
+                finished=finished,
+                failed=failed,
+            )
             prefill_groups.append(
                 ExecutionGroup(
                     phase="prefill",
                     request_ids=group,
-                    input_token_count=len(group) * prompt_length,
-                    cache_length_before=0,
+                    input_token_count=len(group) * chunk_length,
+                    cache_length_before=start,
                     duration_s=float(self._clock()) - group_started_at,
+                    cache_lengths_before=(start,) * len(group),
                 )
             )
-            input_tokens += len(group) * prompt_length
+            input_tokens += len(group) * chunk_length
             processed_requests += len(group)
             output_tokens += generated
 
@@ -338,6 +359,9 @@ class ContinuousBatchEngine:
     def _execute_prefill_group(
         self,
         request_ids: tuple[str, ...],
+        *,
+        start: int,
+        chunk_length: int,
         finished: list[str],
         failed: list[str],
     ) -> int:
@@ -346,18 +370,34 @@ class ContinuousBatchEngine:
         ]
         slots = self._slots_for(requests)
         input_ids = torch.tensor(
-            [request.prompt_token_ids for request in requests],
+            [
+                request.prompt_token_ids[start : start + chunk_length]
+                for request in requests
+            ],
             device=next(self.executor.model.parameters()).device,
             dtype=torch.long,
         )
         try:
-            output = self.executor.prefill(
-                input_ids,
-                slots,
-                last_token_only=self.prefill_last_token_only,
-            )
+            if start == 0:
+                output = self.executor.prefill(
+                    input_ids,
+                    slots,
+                    last_token_only=self.prefill_last_token_only,
+                )
+            else:
+                output = self.executor.extend_prefill(
+                    input_ids,
+                    slots,
+                    last_token_only=self.prefill_last_token_only,
+                )
         except Exception as error:  # noqa: BLE001 - request failure boundary
             self._fail_group(request_ids, "prefill", error, failed)
+            return 0
+        final_chunk = all(
+            start + chunk_length == request.prompt_token_count
+            for request in requests
+        )
+        if not final_chunk:
             return 0
         next_tokens = output.last_logits.argmax(dim=-1)
         for batch_index, request_id in enumerate(request_ids):

@@ -253,6 +253,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-new-tokens", type=int, default=16)
     parser.add_argument("--max-batch-size", type=int, default=16)
     parser.add_argument("--max-sequence-length", type=int, default=128)
+    parser.add_argument("--prefill-chunk-size", type=int)
+    parser.add_argument("--prompt-repeat", type=int, default=1)
     parser.add_argument("--cache-capacity-tokens", type=int, default=4096)
     parser.add_argument("--graph-mode", default="auto")
     parser.add_argument(
@@ -318,6 +320,7 @@ def build_backend(args: argparse.Namespace):
                 else args.decode_grouping
             ),
             prefill_last_token_only=args.prefill_logits == "last",
+            prefill_chunk_size=args.prefill_chunk_size,
             greedy_argmax_in_graph=args.decode_output == "argmax",
             max_queue_size=max(128, args.requests_per_rate * 2),
             request_timeout_s=120.0,
@@ -342,12 +345,14 @@ def build_backend(args: argparse.Namespace):
     return TransformersBackend(model, device), tokenizer
 
 
-def encode_prompts(tokenizer) -> tuple[tuple[int, ...], ...]:
+def encode_prompts(tokenizer, *, repeat: int = 1) -> tuple[tuple[int, ...], ...]:
+    if type(repeat) is not int or repeat <= 0:
+        raise ValueError("prompt repeat must be a positive int")
     return tuple(
         tuple(
             int(token_id)
             for token_id in tokenizer.encode(
-                prompt,
+                prompt * repeat,
                 add_special_tokens=False,
             )
         )
@@ -357,7 +362,7 @@ def encode_prompts(tokenizer) -> tuple[tuple[int, ...], ...]:
 
 async def execute(args: argparse.Namespace) -> dict[str, object]:
     backend, tokenizer = build_backend(args)
-    prompts = encode_prompts(tokenizer)
+    prompts = encode_prompts(tokenizer, repeat=args.prompt_repeat)
     rates = parse_rates(args.request_rates)
     await backend.start()
     results: list[OnlineBenchmarkResult] = []
@@ -419,7 +424,9 @@ async def execute(args: argparse.Namespace) -> dict[str, object]:
             "prefill_logits": args.prefill_logits,
             "decode_output": args.decode_output,
             "prompt_texts": DEFAULT_PROMPTS,
+            "prompt_repeat": args.prompt_repeat,
             "prompt_token_ids": prompts,
+            "prefill_chunk_size": args.prefill_chunk_size,
         },
         "backend": backend.name,
         "results": [result.to_dict() for result in results],
