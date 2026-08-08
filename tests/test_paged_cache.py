@@ -201,7 +201,12 @@ class PagedExecutionTest(unittest.TestCase):
             tuple(tensor.clone() for tensor in executor.cache.read_layer(layer, source_slot))
             for layer in range(executor.model.config.num_hidden_layers)
         ]
-        self.assertTrue(cache.insert(tuple(prompt[0].tolist()), source_slot[0], next_token))
+        self.assertFalse(
+            cache.insert(tuple(prompt[0].tolist()), source_slot[0], next_token)
+        )
+        self.assertTrue(
+            cache.insert(tuple(prompt[0].tolist()), source_slot[0], next_token)
+        )
         executor.release_slots(source_slot)
 
         restored_slot = executor.lease_slots(1)
@@ -227,6 +232,7 @@ class PagedExecutionTest(unittest.TestCase):
         output = executor.prefill(prompt, source_slot, last_token_only=True)
         token = int(output.last_logits.argmax(dim=-1).item())
         block_id = executor.cache.request_state(source_slot[0]).block_table.block_ids[0]
+        cache.insert(tuple(prompt[0].tolist()), source_slot[0], token)
         cache.insert(tuple(prompt[0].tolist()), source_slot[0], token)
         self.assertEqual(executor.cache.allocator.refcount(block_id), 2)
         executor.release_slots(source_slot)

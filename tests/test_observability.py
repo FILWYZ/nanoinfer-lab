@@ -89,6 +89,7 @@ class RequestTimelineMetricsTest(unittest.TestCase):
             prefix_cache_misses=4,
             prefix_cache_evictions=1,
             prefix_cache_tail_bytes=4096,
+            prefix_cache_single_hit_rejections=7,
         )
         rendered = metrics.render(manager, now_s=5.0)
         for name in (
@@ -104,6 +105,7 @@ class RequestTimelineMetricsTest(unittest.TestCase):
             "nanoinfer_requests_rejected_total 3",
             "nanoinfer_prefix_cache_hits_total 10",
             "nanoinfer_prefix_cache_cached_tokens 26",
+            "nanoinfer_prefix_cache_single_hit_rejections_total 7",
         ):
             self.assertIn(name, rendered)
 

@@ -38,6 +38,8 @@ with the commands in [VALIDATION.md](../docs/VALIDATION.md).
 | `m12_graph_argmax/{logits,argmax}_qwen25_rtx5060_v1.json` | Graph 内收 Argmax 的负结果在线 A/B |
 | `m12_chunked_prefill/{one_shot,chunk32}_qwen25_rtx5060_v1.json` | P40-P64 Chunked Prefill 的负结果在线 A/B |
 | `m12_prefix_cache/{off,on}_qwen25_rtx5060_v2.json` | 4 个重复 prompt 的 Exact Prefix KV Cache 反转顺序 A/B |
+| `final_release/final_repeated_qwen25_rtx5060_v2.json` | 最终默认策略在 1/5/10/20 req/s 的 Qwen2.5 BF16 四档报告 |
+| `final_release/unique_cache_{off,on}_qwen25_rtx5060_v3.json` | one-hit filter 在 40 个唯一 prompt 下的零污染门禁 |
 
 Asset hashes, environment and interpretation for the four real-model reports are
 documented in [HF_QWEN_VALIDATION.md](../docs/HF_QWEN_VALIDATION.md).

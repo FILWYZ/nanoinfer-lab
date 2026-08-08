@@ -16,9 +16,10 @@ Request KV 状态、事务回滚和容量指标，并完成 FCFS Request Schedul
 Budget、终态资源释放、Grouped Continuous Batching，以及 Batch×Context CUDA Graph
 Dispatcher；现在还具备异步 Request Manager、OpenAI-compatible API 和 SSE。生产级
 请求治理、Prometheus/Grafana Observability 与 Online Benchmark 已形成代码、故障矩阵、
-真实 Qwen/RTX 5060 证据和 vLLM 公平对比；部署工程现已形成多阶段 GPU 镜像、Compose、
-CPU/CUDA 分层 CI 与可重复配置，下一阶段为 Profile 指向的 Ragged Paged Decode。其中
-容器 live gate 受服务器缺少 Docker daemon 阻塞，SSE client-disconnect 门禁仍待授权复跑。执行顺序与
+真实 Qwen/RTX 5060 证据和 vLLM 公平对比；部署工程、多阶段 GPU 镜像、分层 CI、Ragged
+Paged Decode、Prefill 显存优化和 Exact Prefix Cache 已形成最终工程候选版。Profile 不支持
+继续优先投入 INT4/FP8/Memory Pool，三项负优化也已留档。其中容器 live gate 受服务器缺少
+Docker daemon 阻塞，SSE client-disconnect 门禁仍待授权复跑。执行顺序与
 完成门禁见 [ROADMAP.md](./docs/ROADMAP.md)，教学与个人验收顺序见
 [LEARNING_PLAN.md](./docs/LEARNING_PLAN.md)。
 
@@ -33,7 +34,7 @@ CPU/CUDA 分层 CI 与可重复配置，下一阶段为 Profile 指向的 Ragged
 验证结果：
 
 - 6 组 B/P Shape Sweep：Cached 相对 Full-Prefix TPOT 提速 `3.07-3.65x`；
-- 除待授权复跑的 1 项 SSE 断连门禁外，150 项测试在普通与
+- 除待授权复跑的 1 项 SSE 断连门禁外，172 项测试在普通与
   `CUDA_LAUNCH_BLOCKING=1` 模式均通过；
 - 21/21 自定义算子通过 Compute Sanitizer memcheck，`0 errors`；
 - MiniMind 同权重 Full-Prefix 作为外部正确性 Oracle。

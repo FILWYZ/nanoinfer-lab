@@ -13,9 +13,11 @@ Slot KV Cache、Greedy Generation、FP16 CUDA 融合算子和 RTX 5060 性能证
 当前工程检查点：`M1/M2/M3/M4/M5/M6/M7/M9/M10` 已通过；`M8` 实现与五类故障矩阵
 已通过，但 SSE client-disconnect cleanup 仍待授权复跑。`M11` 代码、静态契约、CI 与
 RTX 5060 环境 Artifact 已通过，live Compose 因 WSL 缺少 Docker daemon 保留外部门禁。
-M12.1 Profile 驱动的 Ragged Paged Decode 已通过两轮 RTX 5060 A/B，当前继续重新 Profile
-并推进下一项高级优化。按当前约定先连续完成主体优化，再统一
-进行模块教学、检测、纠错和面试模板。
+M12 Profile 驱动优化已收口：Ragged Paged Decode、Prefill last-logits 和 Exact Prefix Cache
+保留；Adaptive merge、Graph Argmax 内收、短上下文 Chunked Prefill 因负收益关闭默认。
+INT4/FP8/Memory Pool 在当前 0.5B/C128 Profile 下没有容量或分配热点证据，转为未来扩展。
+当前为最终工程候选版，剩余两个外部门禁是 Docker live Compose 和待授权 SSE disconnect。
+外部门禁关闭后再统一进行模块教学、检测、纠错和面试模板。
 
 ## 主线里程碑
 

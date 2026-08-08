@@ -56,8 +56,11 @@ B16/C128、Ragged CUDA Graph。Cache 容量 128 token，实际 4 entries/26 cach
 
 ## 5. 决策与限制
 
-默认 Serving 容量设为 512 token，在线 Benchmark 默认仍为 0，要求 A/B 显式开启。收益严格
-依赖重复 prompt；全唯一流量只会产生 miss 和缓存占用。当前 exact match 对 system prompt
+默认 Serving 容量设为 512 token，并加入 one-hit filter：prompt 首次出现只记录哈希，第二次
+完成后才缓存 KV，避免唯一流量复制 tail/占用 block。在线 Benchmark 默认仍为 0，要求 A/B
+显式开启。收益严格依赖重复 prompt。最终 40 个唯一 prompt 门禁中，cache-on 为 40 miss、
+40 single-hit rejection、0 entry、0 cached token、0 eviction；吞吐 248.92→249.29 tok/s，未出现
+物理缓存污染或显著吞吐回归。当前 exact match 对 system prompt
 完全相同的 Chat/RAG 场景有效，但不复用“相同 system prompt + 不同 user suffix”。
 
 下一次升级应在数千 token context workload 下实现 block-aligned longest-prefix trie，并对照

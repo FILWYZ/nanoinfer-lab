@@ -913,6 +913,7 @@ class PrefixCacheMetrics:
     misses: int
     evictions: int
     tail_physical_bytes: int
+    single_hit_rejections: int
 
 
 class ExactPrefixCache:
@@ -926,10 +927,12 @@ class ExactPrefixCache:
         self.cache = cache
         self.capacity_tokens = capacity_tokens
         self._entries: OrderedDict[tuple[int, ...], PrefixCacheEntry] = OrderedDict()
+        self._seen_once: OrderedDict[tuple[int, ...], None] = OrderedDict()
         self._cached_tokens = 0
         self._hits = 0
         self._misses = 0
         self._evictions = 0
+        self._single_hit_rejections = 0
 
     def restore(
         self,
@@ -984,6 +987,13 @@ class ExactPrefixCache:
         key = tuple(prompt_token_ids)
         if not key or len(key) > self.capacity_tokens:
             return False
+        if key not in self._seen_once:
+            self._seen_once[key] = None
+            self._single_hit_rejections += 1
+            while len(self._seen_once) > self.capacity_tokens:
+                self._seen_once.popitem(last=False)
+            return False
+        self._seen_once.pop(key)
         state = self.cache.request_state(slot_id)
         if state.length != len(key) or state.pending is not None:
             raise RuntimeError("prefix insertion requires committed prompt KV")
@@ -1021,6 +1031,7 @@ class ExactPrefixCache:
         for entry in self._entries.values():
             self._release_entry(entry)
         self._entries.clear()
+        self._seen_once.clear()
         self._cached_tokens = 0
 
     def metrics(self) -> PrefixCacheMetrics:
@@ -1033,6 +1044,7 @@ class ExactPrefixCache:
             tail_physical_bytes=sum(
                 entry.physical_bytes for entry in self._entries.values()
             ),
+            single_hit_rejections=self._single_hit_rejections,
         )
 
     def _evict_to_capacity(self) -> None:

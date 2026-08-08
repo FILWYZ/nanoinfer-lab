@@ -113,6 +113,7 @@ class RequestManagerSnapshot:
     prefix_cache_misses: int
     prefix_cache_evictions: int
     prefix_cache_tail_bytes: int
+    prefix_cache_single_hit_rejections: int
 
 
 @dataclass(frozen=True)
@@ -134,6 +135,7 @@ class RunnerMetrics:
     prefix_cache_misses: int
     prefix_cache_evictions: int
     prefix_cache_tail_bytes: int
+    prefix_cache_single_hit_rejections: int
 
 
 class ModelRunner:
@@ -256,6 +258,9 @@ class ModelRunner:
                 prefix_cache_evictions=prefix.evictions if prefix is not None else 0,
                 prefix_cache_tail_bytes=(
                     prefix.tail_physical_bytes if prefix is not None else 0
+                ),
+                prefix_cache_single_hit_rejections=(
+                    prefix.single_hit_rejections if prefix is not None else 0
                 ),
             )
 
@@ -468,6 +473,9 @@ class AsyncRequestManager:
             prefix_cache_misses=runtime.prefix_cache_misses,
             prefix_cache_evictions=runtime.prefix_cache_evictions,
             prefix_cache_tail_bytes=runtime.prefix_cache_tail_bytes,
+            prefix_cache_single_hit_rejections=(
+                runtime.prefix_cache_single_hit_rejections
+            ),
         )
 
     def render_metrics(self) -> str:

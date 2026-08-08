@@ -218,6 +218,9 @@ class NanoInferMetrics:
                 "nanoinfer_prefix_cache_hits_total": manager.prefix_cache_hits,
                 "nanoinfer_prefix_cache_misses_total": manager.prefix_cache_misses,
                 "nanoinfer_prefix_cache_evictions_total": manager.prefix_cache_evictions,
+                "nanoinfer_prefix_cache_single_hit_rejections_total": (
+                    manager.prefix_cache_single_hit_rejections
+                ),
             }
             gauges = {
                 "nanoinfer_requests_active": manager.active_requests,

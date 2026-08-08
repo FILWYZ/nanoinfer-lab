@@ -67,12 +67,16 @@ class ContinuousBatchingTest(unittest.TestCase):
         self.assertEqual(first.prefill_groups[0].phase, "prefill")
         engine.submit("second", prompt, max_new_tokens=1)
         second = engine.step()
-        self.assertEqual(second.prefill_groups[0].phase, "prefix_cache")
+        self.assertEqual(second.prefill_groups[0].phase, "prefill")
+        engine.submit("third", prompt, max_new_tokens=1)
+        third = engine.step()
+        self.assertEqual(third.prefill_groups[0].phase, "prefix_cache")
         self.assertEqual(
-            tuple(engine.request_state("second").generated_token_ids), first_tokens
+            tuple(engine.request_state("third").generated_token_ids), first_tokens
         )
         metrics = engine.prefix_cache.metrics()
-        self.assertEqual((metrics.hits, metrics.misses), (1, 1))
+        self.assertEqual((metrics.hits, metrics.misses), (1, 2))
+        self.assertEqual(metrics.single_hit_rejections, 1)
 
     def test_chunked_prefill_advances_cache_without_emitting_early_token(self) -> None:
         engine = build_engine(max_batch_size=1, prefill_chunk_size=2)
