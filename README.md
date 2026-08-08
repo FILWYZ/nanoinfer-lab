@@ -61,6 +61,7 @@ CPU/CUDA 分层 CI 与可重复配置，下一阶段为 Profile 指向的 Ragged
 - PyTorch Reference Model：RMSNorm、RoPE、MHA、SwiGLU；
 - GQA/MQA、QKV bias、显式 head dimension、Q/K Norm 与两类 RoPE layout；
 - Full-Prefix、Prefill、单 token Decode；
+- 生成专用 Prefill last-token-only Final Norm/LM Head，P128 瞬时显存 `-82.7%`；
 - `[layers, slots, Hkv, Tmax, head_dim]` 连续 K/V storage；
 - slot lease/release、容量检查、逻辑长度与 staged append；
 - `[layers, blocks, Hkv, block_size, head_dim]` Paged KV Block Pool；

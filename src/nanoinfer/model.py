@@ -551,9 +551,12 @@ class NanoInferModel(nn.Module):
         *,
         attention_backend: str,
         validate_token_values: bool = True,
+        last_token_only: bool = False,
     ) -> torch.Tensor:
         if not isinstance(cache, KVCacheBackend):
             raise TypeError("cache must implement KVCacheBackend")
+        if type(last_token_only) is not bool:
+            raise TypeError("last_token_only must be a bool")
         batch_size, sequence_length = self._validate_input_ids(
             input_ids,
             validate_token_values=validate_token_values,
@@ -613,9 +616,15 @@ class NanoInferModel(nn.Module):
                     )
                 if pending_residual is None:
                     raise RuntimeError("model must contain at least one Transformer layer")
+                final_hidden = hidden[:, -1:, :] if last_token_only else hidden
+                final_residual = (
+                    pending_residual[:, -1:, :]
+                    if last_token_only
+                    else pending_residual
+                )
                 _, final_inputs = add_rmsnorm(
-                    hidden,
-                    pending_residual,
+                    final_hidden,
+                    final_residual,
                     self.final_norm.weight,
                     self.final_norm.eps,
                 )
@@ -632,7 +641,9 @@ class NanoInferModel(nn.Module):
                         key_positions,
                         attention_backend=attention_backend,
                     )
-                final_inputs = self.final_norm(hidden)
+                final_inputs = self.final_norm(
+                    hidden[:, -1:, :] if last_token_only else hidden
+                )
             logits = self.lm_head(final_inputs)
             cache.commit_append(
                 slot_ids,

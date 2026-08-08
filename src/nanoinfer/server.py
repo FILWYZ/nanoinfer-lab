@@ -50,7 +50,8 @@ def build_hf_server(
     kv_block_size: int = 16,
     max_num_tokens: int = 512,
     graph_mode: str = "auto",
-    ragged_decode: bool = True,
+    decode_grouping: str = "context_bucket",
+    prefill_last_token_only: bool = True,
     max_queue_size: int = 128,
     request_timeout_s: float | None = 60.0,
     shutdown_grace_s: float = 30.0,
@@ -110,7 +111,8 @@ def build_hf_server(
     engine = ContinuousBatchEngine(
         scheduler,
         decode_dispatcher=dispatcher,
-        ragged_decode=ragged_decode,
+        decode_grouping=decode_grouping,
+        prefill_last_token_only=prefill_last_token_only,
     )
     runner = ModelRunner(engine)
     manager = AsyncRequestManager(

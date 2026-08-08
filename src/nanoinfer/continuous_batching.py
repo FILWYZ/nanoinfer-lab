@@ -84,15 +84,23 @@ class ContinuousBatchEngine:
         scheduler: FCFSScheduler,
         *,
         decode_dispatcher: CUDAGraphDecodeDispatcher | None = None,
-        ragged_decode: bool = True,
+        decode_grouping: str = "context_bucket",
+        max_context_waste_ratio: float = 1.5,
+        prefill_last_token_only: bool = True,
         clock: Callable[[], float] = time.perf_counter,
     ) -> None:
         if not isinstance(scheduler, FCFSScheduler):
             raise TypeError("scheduler must be an FCFSScheduler")
         if not callable(clock):
             raise TypeError("clock must be callable")
-        if type(ragged_decode) is not bool:
-            raise TypeError("ragged_decode must be a bool")
+        if decode_grouping not in {"exact", "context_bucket", "adaptive"}:
+            raise ValueError(
+                "decode_grouping must be exact, context_bucket, or adaptive"
+            )
+        if max_context_waste_ratio < 1.0:
+            raise ValueError("max_context_waste_ratio must be at least 1.0")
+        if type(prefill_last_token_only) is not bool:
+            raise TypeError("prefill_last_token_only must be a bool")
         if decode_dispatcher is not None and (
             not isinstance(decode_dispatcher, CUDAGraphDecodeDispatcher)
             or decode_dispatcher.executor is not scheduler.executor
@@ -103,7 +111,9 @@ class ContinuousBatchEngine:
         self.scheduler = scheduler
         self.executor = scheduler.executor
         self.decode_dispatcher = decode_dispatcher
-        self.ragged_decode = ragged_decode
+        self.decode_grouping = decode_grouping
+        self.max_context_waste_ratio = float(max_context_waste_ratio)
+        self.prefill_last_token_only = prefill_last_token_only
         self._clock = clock
         self._states: dict[str, EngineRequestState] = {}
         self._iteration = 0
@@ -155,7 +165,7 @@ class ContinuousBatchEngine:
         input_tokens = 0
         processed_requests = 0
 
-        decode_by_length: dict[int, list[tuple[str, int]]] = defaultdict(list)
+        decode_candidates: list[tuple[str, int, int | None]] = []
         for request_id in self.scheduler.running_request_ids():
             if request_id in newly_admitted:
                 continue
@@ -166,12 +176,14 @@ class ContinuousBatchEngine:
             if request.slot_id is None:
                 raise RuntimeError("RUNNING request has no cache slot")
             length = self.executor.cache.snapshot((request.slot_id,)).lengths[0]
-            group_key = length
-            if self.decode_dispatcher is not None and self.ragged_decode:
-                context_bucket = self.decode_dispatcher.context_bucket_for(length + 1)
-                if context_bucket is not None:
-                    group_key = context_bucket
-            decode_by_length[group_key].append((request_id, length))
+            context_bucket = (
+                self.decode_dispatcher.context_bucket_for(length + 1)
+                if self.decode_dispatcher is not None
+                else None
+            )
+            decode_candidates.append((request_id, length, context_bucket))
+
+        decode_by_length = self._group_decode_candidates(decode_candidates)
 
         max_decode_batch = (
             max(self.decode_dispatcher.batch_buckets)
@@ -245,6 +257,37 @@ class ContinuousBatchEngine:
             duration_s=duration_s,
         )
 
+    def _group_decode_candidates(
+        self,
+        candidates: list[tuple[str, int, int | None]],
+    ) -> dict[int, list[tuple[str, int]]]:
+        grouped: dict[int, list[tuple[str, int]]] = defaultdict(list)
+        if self.decode_grouping == "exact" or self.decode_dispatcher is None:
+            for request_id, length, _ in candidates:
+                grouped[length].append((request_id, length))
+            return grouped
+
+        supported = [item for item in candidates if item[2] is not None]
+        merge_supported = False
+        merged_bucket = 0
+        if self.decode_grouping == "adaptive" and supported:
+            merged_bucket = max(int(item[2]) for item in supported)
+            baseline_context_work = sum(int(item[2]) for item in supported)
+            merged_context_work = merged_bucket * len(supported)
+            merge_supported = (
+                merged_context_work
+                <= baseline_context_work * self.max_context_waste_ratio
+            )
+        for request_id, length, context_bucket in candidates:
+            if context_bucket is None:
+                key = -length
+            elif merge_supported:
+                key = merged_bucket
+            else:
+                key = context_bucket
+            grouped[key].append((request_id, length))
+        return grouped
+
     def run_until_idle(
         self, *, max_iterations: int | None = None
     ) -> tuple[IterationResult, ...]:
@@ -304,7 +347,11 @@ class ContinuousBatchEngine:
             dtype=torch.long,
         )
         try:
-            output = self.executor.prefill(input_ids, slots)
+            output = self.executor.prefill(
+                input_ids,
+                slots,
+                last_token_only=self.prefill_last_token_only,
+            )
         except Exception as error:  # noqa: BLE001 - request failure boundary
             self._fail_group(request_ids, "prefill", error, failed)
             return 0

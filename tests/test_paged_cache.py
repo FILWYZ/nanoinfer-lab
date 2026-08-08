@@ -170,6 +170,25 @@ class PagedKVCacheTest(unittest.TestCase):
 
 
 class PagedExecutionTest(unittest.TestCase):
+    def test_last_token_only_prefill_matches_full_logits_tail(self) -> None:
+        torch.manual_seed(10)
+        model = NanoInferModel(model_config()).eval()
+        full = ReferenceExecutor(model, runtime_config("paged"))
+        optimized = ReferenceExecutor(model, runtime_config("paged"))
+        prompt = torch.tensor([[1, 2, 3], [4, 5, 6]])
+        full_output = full.prefill(prompt, full.lease_slots(2))
+        optimized_output = optimized.prefill(
+            prompt,
+            optimized.lease_slots(2),
+            last_token_only=True,
+        )
+        self.assertEqual(optimized_output.logits.shape, (2, 1, 32))
+        torch.testing.assert_close(
+            optimized_output.last_logits,
+            full_output.last_logits,
+        )
+        self.assertEqual(optimized_output.cache.lengths, (3, 3))
+
     def test_paged_logits_match_fixed_across_a_block_boundary(self) -> None:
         torch.manual_seed(11)
         model = NanoInferModel(model_config()).eval()

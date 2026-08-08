@@ -70,7 +70,11 @@ class ReferenceExecutor:
         self,
         input_ids: torch.Tensor,
         slot_ids: tuple[int, ...],
+        *,
+        last_token_only: bool = False,
     ) -> CachedForwardOutput:
+        if type(last_token_only) is not bool:
+            raise TypeError("last_token_only must be a bool")
         self.validate_runtime_input(input_ids)
         if self.cache.common_length(slot_ids) != 0:
             raise ValueError("prefill requires empty cache slots")
@@ -78,6 +82,7 @@ class ReferenceExecutor:
             input_ids,
             slot_ids,
             validate_token_values=True,
+            last_token_only=last_token_only,
         )
 
     def decode(
@@ -106,6 +111,7 @@ class ReferenceExecutor:
         slot_ids: tuple[int, ...],
         *,
         validate_token_values: bool,
+        last_token_only: bool = False,
     ) -> CachedForwardOutput:
         if len(slot_ids) != input_ids.shape[0]:
             raise ValueError("one cache slot is required for every batch row")
@@ -119,6 +125,7 @@ class ReferenceExecutor:
                 slot_ids,
                 attention_backend=self.runtime.attention_backend,
                 validate_token_values=validate_token_values,
+                last_token_only=last_token_only,
             )
         return CachedForwardOutput(
             logits=logits,

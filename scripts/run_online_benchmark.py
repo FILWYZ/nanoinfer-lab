@@ -257,8 +257,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--graph-mode", default="auto")
     parser.add_argument(
         "--decode-grouping",
-        choices=("exact", "ragged"),
+        choices=("exact", "ragged", "adaptive"),
         default="ragged",
+    )
+    parser.add_argument(
+        "--prefill-logits",
+        choices=("full", "last"),
+        default="last",
     )
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--model-id")
@@ -302,7 +307,12 @@ def build_backend(args: argparse.Namespace):
             kv_block_size=16,
             max_num_tokens=args.cache_capacity_tokens,
             graph_mode=args.graph_mode,
-            ragged_decode=args.decode_grouping == "ragged",
+            decode_grouping=(
+                "context_bucket"
+                if args.decode_grouping == "ragged"
+                else args.decode_grouping
+            ),
+            prefill_last_token_only=args.prefill_logits == "last",
             max_queue_size=max(128, args.requests_per_rate * 2),
             request_timeout_s=120.0,
         )
@@ -400,6 +410,7 @@ async def execute(args: argparse.Namespace) -> dict[str, object]:
             "max_new_tokens": args.max_new_tokens,
             "sampling": "greedy; fixed output length; EOS disabled",
             "decode_grouping": args.decode_grouping,
+            "prefill_logits": args.prefill_logits,
             "prompt_texts": DEFAULT_PROMPTS,
             "prompt_token_ids": prompts,
         },

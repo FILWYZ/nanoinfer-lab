@@ -114,7 +114,7 @@ class ContinuousBatchingTest(unittest.TestCase):
             context_buckets=(4, 8, 12, 16),
             mode="eager_static",
         )
-        engine.ragged_decode = False
+        engine.decode_grouping = "exact"
         engine.submit("short", (1, 2), max_new_tokens=2)
         engine.submit("long", (3, 4, 5), max_new_tokens=2)
         engine.step()
@@ -124,6 +124,36 @@ class ContinuousBatchingTest(unittest.TestCase):
             [group.cache_lengths_before for group in second.decode_groups],
             [(2,), (3,)],
         )
+
+    def test_adaptive_grouping_merges_adjacent_context_buckets(self) -> None:
+        engine = build_engine(max_batch_size=2)
+        engine.decode_grouping = "adaptive"
+        engine.decode_dispatcher = CUDAGraphDecodeDispatcher(
+            engine.executor,
+            batch_buckets=(1, 2),
+            context_buckets=(4, 8, 12, 16),
+            mode="eager_static",
+        )
+        engine.submit("short", (1, 2, 3), max_new_tokens=2)
+        engine.submit("long", (4, 5, 6, 7), max_new_tokens=2)
+        engine.step()
+        second = engine.step()
+        self.assertEqual(len(second.decode_groups), 1)
+        self.assertEqual(second.decode_groups[0].cache_lengths_before, (3, 4))
+
+    def test_adaptive_grouping_rejects_excessive_context_padding(self) -> None:
+        engine = build_engine(max_batch_size=2)
+        engine.decode_grouping = "adaptive"
+        engine.decode_dispatcher = CUDAGraphDecodeDispatcher(
+            engine.executor,
+            batch_buckets=(1, 2),
+            context_buckets=(4, 16),
+            mode="eager_static",
+        )
+        grouped = engine._group_decode_candidates(
+            [("short", 3, 4), ("long", 15, 16)]
+        )
+        self.assertEqual(set(grouped), {4, 16})
 
     def test_new_requests_join_while_existing_requests_decode_and_exit(self) -> None:
         engine = build_engine(max_batch_size=2)

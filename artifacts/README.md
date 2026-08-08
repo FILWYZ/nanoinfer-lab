@@ -33,6 +33,8 @@ with the commands in [VALIDATION.md](../docs/VALIDATION.md).
 | `m11_deployment/deployment_rtx5060_wsl_v1.json` | RTX 5060 WSL 部署静态契约、GPU 环境与 Docker live gate 状态 |
 | `m12_ragged_decode/exact_qwen25_rtx5060_v2.json` | 旧 exact-length Decode grouping 的反转顺序复测基线 |
 | `m12_ragged_decode/ragged_qwen25_rtx5060_v2.json` | Ragged context-bucket grouping 的 RTX 5060 保留证据 |
+| `m12_adaptive_decode/adaptive_qwen25_rtx5060_v1.json` | 跨 context bucket 自适应合并的负结果证据（未设为默认） |
+| `m12_prefill_last/prefill_projection_qwen25_rtx5060_v2.json` | P64/P128 仅末 token logits 的延迟、显存和正确性 A/B |
 
 Asset hashes, environment and interpretation for the four real-model reports are
 documented in [HF_QWEN_VALIDATION.md](../docs/HF_QWEN_VALIDATION.md).
@@ -54,6 +56,10 @@ CUDA Graph 与 OpenAI Serving 的证据和边界分别见
 [M11_DEPLOYMENT_ENGINEERING_REPORT.zh-CN.md](../docs/M11_DEPLOYMENT_ENGINEERING_REPORT.zh-CN.md)。
 Ragged Decode 的事务设计、两轮 A/B 与边界见
 [M12_RAGGED_PAGED_DECODE_OPTIMIZATION_REPORT.zh-CN.md](../docs/M12_RAGGED_PAGED_DECODE_OPTIMIZATION_REPORT.zh-CN.md)。
+被拒绝的跨 bucket 合并实验见
+[M12_ADAPTIVE_CONTEXT_MERGE_EXPERIMENT.zh-CN.md](../docs/M12_ADAPTIVE_CONTEXT_MERGE_EXPERIMENT.zh-CN.md)。
+Prefill 末 token 投影的显存收益与性能边界见
+[M12_PREFILL_LAST_LOGITS_OPTIMIZATION_REPORT.zh-CN.md](../docs/M12_PREFILL_LAST_LOGITS_OPTIMIZATION_REPORT.zh-CN.md)。
 
 ## Interpretation rules
 
