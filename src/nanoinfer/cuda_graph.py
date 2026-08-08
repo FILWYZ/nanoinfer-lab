@@ -381,22 +381,34 @@ class CUDAGraphDecodeDispatcher:
             maximum = int(next_token_ids.max().item())
             if minimum < 0 or maximum >= self.executor.model.config.vocab_size:
                 raise ValueError("input token id is outside the model vocabulary")
-        past_length = self.cache.common_length(slot_ids)
-        bucket = self._select_bucket(len(slot_ids), past_length + 1)
+        past_lengths = self.cache.snapshot(slot_ids).lengths
+        max_past_length = max(past_lengths)
+        bucket = self._select_bucket(len(slot_ids), max_past_length + 1)
         if bucket is None:
+            if len(set(past_lengths)) != 1:
+                raise RuntimeError(
+                    "ragged decode has no static context bucket large enough"
+                )
             self._fallback_calls += 1
             return self.executor.decode(
                 next_token_ids,
                 slot_ids,
                 trusted_token_ids=True,
             )
-        self.cache.prepare_external_append(slot_ids, expected_start=past_length)
+        self.cache.prepare_external_append_ragged(
+            slot_ids,
+            expected_starts=past_lengths,
+        )
         try:
             block_tables = self._padded_block_tables(slot_ids, bucket)
             positions = torch.zeros(
                 bucket.batch_size, device=self.cache.device, dtype=torch.long
             )
-            positions[: len(slot_ids)] = past_length
+            positions[: len(slot_ids)] = torch.tensor(
+                past_lengths,
+                device=self.cache.device,
+                dtype=torch.long,
+            )
             active = torch.zeros(
                 bucket.batch_size, device=self.cache.device, dtype=torch.bool
             )
@@ -406,12 +418,15 @@ class CUDAGraphDecodeDispatcher:
             )
             inputs[: len(slot_ids)].copy_(next_token_ids)
             logits = self._run_bucket(bucket, inputs, positions, active, block_tables)
-            snapshot = self.cache.commit_external_append(
+            snapshot = self.cache.commit_external_append_ragged(
                 slot_ids,
-                expected_start=past_length,
+                expected_starts=past_lengths,
             )
         except Exception:
-            self.cache.abort_append(slot_ids, expected_start=past_length)
+            self.cache.abort_external_append_ragged(
+                slot_ids,
+                expected_starts=past_lengths,
+            )
             raise
         logits = logits[: len(slot_ids)].clone()
         return CachedForwardOutput(
@@ -502,6 +517,15 @@ class CUDAGraphDecodeDispatcher:
         if batch is None or context is None:
             return None
         return GraphBucket(batch, context)
+
+    def context_bucket_for(self, context_length: int) -> int | None:
+        """Return the static context bucket used to coalesce ragged requests."""
+
+        if type(context_length) is not int or context_length <= 0:
+            raise ValueError("context_length must be a positive int")
+        return next(
+            (value for value in self.context_buckets if value >= context_length), None
+        )
 
     @staticmethod
     def _normalize_buckets(

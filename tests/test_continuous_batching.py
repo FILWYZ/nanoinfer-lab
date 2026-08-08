@@ -7,6 +7,7 @@ import torch
 
 from nanoinfer.config import ModelConfig, RuntimeConfig
 from nanoinfer.continuous_batching import ContinuousBatchEngine
+from nanoinfer.cuda_graph import CUDAGraphDecodeDispatcher
 from nanoinfer.executor import ReferenceExecutor
 from nanoinfer.model import NanoInferModel
 from nanoinfer.scheduler import FCFSScheduler, RequestStatus, SchedulerConfig
@@ -87,6 +88,42 @@ class ContinuousBatchingTest(unittest.TestCase):
         self.assertEqual(second.running_request_ids, ("short", "long"))
         engine.step()
         self.assertFalse(engine.scheduler.running_request_ids())
+
+    def test_static_dispatcher_coalesces_mixed_lengths_in_one_context_bucket(self) -> None:
+        engine = build_engine(max_batch_size=2)
+        engine.decode_dispatcher = CUDAGraphDecodeDispatcher(
+            engine.executor,
+            batch_buckets=(1, 2),
+            context_buckets=(4, 8, 12, 16),
+            mode="eager_static",
+        )
+        engine.submit("short", (1, 2), max_new_tokens=2)
+        engine.submit("long", (3, 4, 5), max_new_tokens=2)
+        engine.step()
+        second = engine.step()
+        self.assertEqual(len(second.decode_groups), 1)
+        self.assertEqual(second.decode_groups[0].request_ids, ("short", "long"))
+        self.assertEqual(second.decode_groups[0].cache_lengths_before, (2, 3))
+        self.assertEqual(engine.decode_dispatcher.metrics().eager_static_calls, 1)
+
+    def test_exact_grouping_switch_preserves_previous_behavior(self) -> None:
+        engine = build_engine(max_batch_size=2)
+        engine.decode_dispatcher = CUDAGraphDecodeDispatcher(
+            engine.executor,
+            batch_buckets=(1, 2),
+            context_buckets=(4, 8, 12, 16),
+            mode="eager_static",
+        )
+        engine.ragged_decode = False
+        engine.submit("short", (1, 2), max_new_tokens=2)
+        engine.submit("long", (3, 4, 5), max_new_tokens=2)
+        engine.step()
+        second = engine.step()
+        self.assertEqual(len(second.decode_groups), 2)
+        self.assertEqual(
+            [group.cache_lengths_before for group in second.decode_groups],
+            [(2,), (3,)],
+        )
 
     def test_new_requests_join_while_existing_requests_decode_and_exit(self) -> None:
         engine = build_engine(max_batch_size=2)

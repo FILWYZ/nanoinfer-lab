@@ -59,6 +59,8 @@ class NanoInferBackend:
                 summarize(observations.decode_latency_s)
             ),
             "iterations": observations.iterations,
+            "prefill_groups": observations.prefill_groups,
+            "decode_groups": observations.decode_groups,
             "input_tokens": observations.input_tokens,
             "output_tokens": observations.output_tokens,
         }
@@ -253,6 +255,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-sequence-length", type=int, default=128)
     parser.add_argument("--cache-capacity-tokens", type=int, default=4096)
     parser.add_argument("--graph-mode", default="auto")
+    parser.add_argument(
+        "--decode-grouping",
+        choices=("exact", "ragged"),
+        default="ragged",
+    )
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--model-id")
     parser.add_argument("--backend-name", default="openai-serving")
@@ -295,6 +302,7 @@ def build_backend(args: argparse.Namespace):
             kv_block_size=16,
             max_num_tokens=args.cache_capacity_tokens,
             graph_mode=args.graph_mode,
+            ragged_decode=args.decode_grouping == "ragged",
             max_queue_size=max(128, args.requests_per_rate * 2),
             request_timeout_s=120.0,
         )
@@ -391,6 +399,7 @@ async def execute(args: argparse.Namespace) -> dict[str, object]:
             "warmup_requests_per_rate": args.warmup_requests,
             "max_new_tokens": args.max_new_tokens,
             "sampling": "greedy; fixed output length; EOS disabled",
+            "decode_grouping": args.decode_grouping,
             "prompt_texts": DEFAULT_PROMPTS,
             "prompt_token_ids": prompts,
         },

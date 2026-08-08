@@ -508,7 +508,24 @@ class PagedKVCacheStorage(KVCacheBackend):
         """
 
         normalized = self._validate_slot_ids(slot_ids)
-        self._ensure_pending(normalized, expected_start, append_length)
+        self.prepare_external_append_ragged(
+            normalized,
+            expected_starts=(expected_start,) * len(normalized),
+            append_length=append_length,
+        )
+
+    def prepare_external_append_ragged(
+        self,
+        slot_ids: Sequence[int],
+        *,
+        expected_starts: Sequence[int],
+        append_length: int = 1,
+    ) -> None:
+        """Atomically reserve an external append for heterogeneous KV lengths."""
+
+        normalized = self._validate_slot_ids(slot_ids)
+        starts = self._validate_expected_starts(normalized, expected_starts)
+        self._ensure_pending_ragged(normalized, starts, append_length)
 
     def external_block_table_tensor(
         self,
@@ -545,18 +562,140 @@ class PagedKVCacheStorage(KVCacheBackend):
         """Publish an external append after the graph wrote every KV layer."""
 
         normalized = self._validate_slot_ids(slot_ids)
-        self._validate_pending(normalized, expected_start, append_length)
+        return self.commit_external_append_ragged(
+            normalized,
+            expected_starts=(expected_start,) * len(normalized),
+            append_length=append_length,
+        )
+
+    def commit_external_append_ragged(
+        self,
+        slot_ids: Sequence[int],
+        *,
+        expected_starts: Sequence[int],
+        append_length: int = 1,
+    ) -> CacheSnapshot:
+        """Publish heterogeneous graph writes as one logical transaction."""
+
+        normalized = self._validate_slot_ids(slot_ids)
+        starts = self._validate_expected_starts(normalized, expected_starts)
+        self._validate_pending_ragged(normalized, starts, append_length)
         required_layers = set(range(self.num_layers))
         for request_id in normalized:
             pending = self._states[request_id].pending
             if pending is None:
                 raise RuntimeError("request has no pending external KV append")
             pending.staged_layers.update(required_layers)
-        return self.commit_append(
-            normalized,
-            expected_start=expected_start,
-            append_length=append_length,
-        )
+        for request_id, expected_start in zip(normalized, starts):
+            state = self._states[request_id]
+            state.length = expected_start + append_length
+            state.pending = None
+        return self.snapshot(normalized)
+
+    def abort_external_append_ragged(
+        self,
+        slot_ids: Sequence[int],
+        *,
+        expected_starts: Sequence[int],
+    ) -> None:
+        """Rollback all allocations belonging to a heterogeneous append."""
+
+        normalized = self._validate_slot_ids(slot_ids)
+        starts = self._validate_expected_starts(normalized, expected_starts)
+        for request_id, expected_start in zip(normalized, starts):
+            state = self._states[request_id]
+            if state.length != expected_start:
+                raise RuntimeError("cache length changed before append abort")
+        for request_id in normalized:
+            self._abort_state(self._states[request_id])
+
+    def _ensure_pending_ragged(
+        self,
+        normalized: tuple[int, ...],
+        expected_starts: tuple[int, ...],
+        append_length: int,
+    ) -> None:
+        self._validate_ragged_ends(normalized, expected_starts, append_length)
+        existing = [self._states[request_id].pending for request_id in normalized]
+        if any(pending is not None for pending in existing):
+            self._validate_pending_ragged(
+                normalized, expected_starts, append_length
+            )
+            return
+
+        ends = [start + append_length for start in expected_starts]
+        additions = [
+            self._states[request_id].block_table.additional_blocks(end, self.block_size)
+            for request_id, end in zip(normalized, ends)
+        ]
+        allocated = self.allocator.allocate(sum(additions))
+        cursor = 0
+        try:
+            for request_id, expected_start, count in zip(
+                normalized, expected_starts, additions
+            ):
+                state = self._states[request_id]
+                original_count = len(state.block_table.block_ids)
+                new_blocks = allocated[cursor : cursor + count]
+                cursor += count
+                state.block_table.extend(new_blocks)
+                state.pending = _PendingAppend(
+                    expected_start=expected_start,
+                    append_length=append_length,
+                    original_block_count=original_count,
+                    new_block_ids=tuple(new_blocks),
+                )
+        except Exception:
+            for request_id in normalized:
+                state = self._states[request_id]
+                if state.pending is not None:
+                    state.block_table.truncate(state.pending.original_block_count)
+                    state.pending = None
+            if allocated:
+                self.allocator.free(allocated)
+            raise
+
+    def _validate_pending_ragged(
+        self,
+        normalized: tuple[int, ...],
+        expected_starts: tuple[int, ...],
+        append_length: int,
+    ) -> None:
+        self._validate_ragged_ends(normalized, expected_starts, append_length)
+        for request_id, expected_start in zip(normalized, expected_starts):
+            pending = self._states[request_id].pending
+            if pending is None:
+                raise RuntimeError("request has no pending KV append")
+            if (
+                pending.expected_start != expected_start
+                or pending.append_length != append_length
+            ):
+                raise RuntimeError("request has a different pending KV append")
+
+    def _validate_ragged_ends(
+        self,
+        normalized: tuple[int, ...],
+        expected_starts: tuple[int, ...],
+        append_length: int,
+    ) -> None:
+        if type(append_length) is not int or append_length <= 0:
+            raise ValueError("append_length must be a positive int")
+        for request_id, expected_start in zip(normalized, expected_starts):
+            if self._states[request_id].length != expected_start:
+                raise RuntimeError("cache length changed before append")
+            if expected_start + append_length > self.max_sequence_length:
+                raise RuntimeError("KV cache request length capacity exceeded")
+
+    @staticmethod
+    def _validate_expected_starts(
+        normalized: tuple[int, ...], expected_starts: Sequence[int]
+    ) -> tuple[int, ...]:
+        starts = tuple(expected_starts)
+        if len(starts) != len(normalized):
+            raise ValueError("one expected start is required for every cache slot")
+        if any(type(start) is not int or start < 0 for start in starts):
+            raise ValueError("expected starts must be non-negative ints")
+        return starts
 
     def _ensure_pending(
         self,

@@ -43,6 +43,37 @@ def build_executor(
 
 
 class StaticPagedDecodeTest(unittest.TestCase):
+    def test_ragged_static_decode_matches_independent_reference_rows(self) -> None:
+        torch.manual_seed(20260808)
+        reference = build_executor(max_batch_size=2)
+        ragged = build_executor(max_batch_size=2)
+        ragged.model.load_state_dict(reference.model.state_dict())
+        reference_slots = reference.lease_slots(2)
+        ragged_slots = ragged.lease_slots(2)
+        reference.prefill(torch.tensor([[1, 2]]), (reference_slots[0],))
+        reference.prefill(torch.tensor([[3, 4, 5, 6]]), (reference_slots[1],))
+        ragged.prefill(torch.tensor([[1, 2]]), (ragged_slots[0],))
+        ragged.prefill(torch.tensor([[3, 4, 5, 6]]), (ragged_slots[1],))
+        expected_rows = [
+            reference.decode(torch.tensor([[7]]), (slot,)).last_logits
+            for slot in reference_slots
+        ]
+        dispatcher = CUDAGraphDecodeDispatcher(
+            ragged,
+            batch_buckets=(1, 2),
+            context_buckets=(4, 8, 12),
+            mode="eager_static",
+        )
+        actual = dispatcher.decode(torch.tensor([[7], [7]]), ragged_slots)
+        torch.testing.assert_close(
+            actual.last_logits,
+            torch.cat(expected_rows),
+            atol=5e-3,
+            rtol=5e-3,
+        )
+        self.assertEqual(actual.cache.lengths, (3, 5))
+        self.assertEqual(dispatcher.metrics().eager_static_calls, 1)
+
     def test_multistep_padded_bucket_matches_reference_across_block_boundary(
         self,
     ) -> None:
@@ -113,6 +144,29 @@ class StaticPagedDecodeTest(unittest.TestCase):
         self.assertEqual(executor.cache.snapshot(slots).lengths, (4,))
         self.assertEqual(after.allocated_blocks, before.allocated_blocks)
 
+    def test_failed_ragged_replay_aborts_every_row_allocation(self) -> None:
+        executor = build_executor(max_batch_size=2)
+        slots = executor.lease_slots(2)
+        executor.prefill(torch.tensor([[1, 2, 3, 4]]), (slots[0],))
+        executor.prefill(torch.tensor([[5, 6, 7]]), (slots[1],))
+        dispatcher = CUDAGraphDecodeDispatcher(
+            executor,
+            batch_buckets=(1, 2),
+            context_buckets=(4, 8, 12),
+            mode="eager_static",
+        )
+        before = executor.cache.metrics()
+        with mock.patch.object(
+            dispatcher,
+            "_run_bucket",
+            side_effect=RuntimeError("injected ragged replay failure"),
+        ), self.assertRaisesRegex(RuntimeError, "injected ragged replay failure"):
+            dispatcher.decode(torch.tensor([[8], [9]]), slots)
+        self.assertEqual(executor.cache.snapshot(slots).lengths, (4, 3))
+        self.assertEqual(
+            executor.cache.metrics().allocated_blocks, before.allocated_blocks
+        )
+
     def test_out_of_bucket_context_falls_back_to_reference_decode(self) -> None:
         executor = build_executor(max_batch_size=1)
         slots = executor.lease_slots(1)
@@ -149,6 +203,45 @@ class StaticPagedDecodeTest(unittest.TestCase):
         result = engine.step()
         self.assertEqual(result.finished_request_ids, ("r1", "r2"))
         self.assertEqual(dispatcher.metrics().eager_static_calls, 1)
+
+    @unittest.skipUnless(torch.cuda.is_available(), "CUDA is required")
+    def test_cuda_graph_ragged_rows_match_independent_reference(self) -> None:
+        torch.manual_seed(20260808)
+        reference = build_executor(max_batch_size=2, device="cuda", dtype=torch.float16)
+        graphed = build_executor(max_batch_size=2, device="cuda", dtype=torch.float16)
+        graphed.model.load_state_dict(reference.model.state_dict())
+        reference_slots = reference.lease_slots(2)
+        graphed_slots = graphed.lease_slots(2)
+        for executor, slots in (
+            (reference, reference_slots),
+            (graphed, graphed_slots),
+        ):
+            executor.prefill(
+                torch.tensor([[1, 2]], device="cuda"), (slots[0],)
+            )
+            executor.prefill(
+                torch.tensor([[3, 4, 5, 6]], device="cuda"), (slots[1],)
+            )
+        expected = torch.cat(
+            [
+                reference.decode(
+                    torch.tensor([[7]], device="cuda"), (slot,)
+                ).last_logits
+                for slot in reference_slots
+            ]
+        )
+        dispatcher = CUDAGraphDecodeDispatcher(
+            graphed,
+            batch_buckets=(1, 2),
+            context_buckets=(4, 8, 12),
+            mode="cuda_graph",
+        )
+        actual = dispatcher.decode(
+            torch.tensor([[7], [7]], device="cuda"), graphed_slots
+        )
+        torch.testing.assert_close(actual.last_logits, expected, atol=5e-3, rtol=5e-3)
+        self.assertEqual(actual.cache.lengths, (3, 5))
+        self.assertEqual(dispatcher.metrics().replays, 1)
 
     @unittest.skipUnless(torch.cuda.is_available(), "CUDA is required")
     def test_cuda_graph_replays_and_matches_eager_paged_decode(self) -> None:

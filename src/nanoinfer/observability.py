@@ -98,6 +98,8 @@ class ObservabilitySnapshot:
     input_tokens: int
     output_tokens: int
     iterations: int
+    prefill_groups: int
+    decode_groups: int
 
 
 class NanoInferMetrics:
@@ -119,6 +121,8 @@ class NanoInferMetrics:
         self._input_tokens = 0
         self._output_tokens = 0
         self._iterations = 0
+        self._prefill_groups = 0
+        self._decode_groups = 0
         self._token_timestamps: deque[float] = deque()
 
     def request_submitted(self, request_id: str, created_at_s: float) -> None:
@@ -135,6 +139,8 @@ class NanoInferMetrics:
     ) -> None:
         with self._lock:
             self._iterations += 1
+            self._prefill_groups += len(result.prefill_groups)
+            self._decode_groups += len(result.decode_groups)
             self._input_tokens += result.input_tokens
             if result.processed_requests > 0:
                 self._batch.observe(float(result.processed_requests))
@@ -189,6 +195,8 @@ class NanoInferMetrics:
                 input_tokens=self._input_tokens,
                 output_tokens=self._output_tokens,
                 iterations=self._iterations,
+                prefill_groups=self._prefill_groups,
+                decode_groups=self._decode_groups,
             )
 
     def render(self, manager, *, now_s: float) -> str:

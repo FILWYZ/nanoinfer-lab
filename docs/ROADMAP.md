@@ -13,7 +13,8 @@ Slot KV Cache、Greedy Generation、FP16 CUDA 融合算子和 RTX 5060 性能证
 当前工程检查点：`M1/M2/M3/M4/M5/M6/M7/M9/M10` 已通过；`M8` 实现与五类故障矩阵
 已通过，但 SSE client-disconnect cleanup 仍待授权复跑。`M11` 代码、静态契约、CI 与
 RTX 5060 环境 Artifact 已通过，live Compose 因 WSL 缺少 Docker daemon 保留外部门禁。
-当前进入 M12 的 Profile 驱动 Ragged Paged Decode。按当前约定先连续完成主体优化，再统一
+M12.1 Profile 驱动的 Ragged Paged Decode 已通过两轮 RTX 5060 A/B，当前继续重新 Profile
+并推进下一项高级优化。按当前约定先连续完成主体优化，再统一
 进行模块教学、检测、纠错和面试模板。
 
 ## 主线里程碑
@@ -31,7 +32,7 @@ RTX 5060 环境 Artifact 已通过，live Compose 因 WSL 缺少 Docker daemon �
 | M9 | Observability | Prometheus 覆盖请求、延迟、吞吐、Batch、KV、GPU；Grafana Dashboard；指标一致性测试 | 工程已通过；统一教学待后续 |
 | M10 | Online Benchmark | 1/5/10/20 req/s；TTFT/TPOT/E2E P50/P95/P99；NanoInfer/PyTorch/vLLM 同负载报告 | 工程已通过；统一教学待后续 |
 | M11 | 部署工程 | Docker/Compose 一键启动 NanoInfer、Prometheus、Grafana；CPU/CUDA 分层 CI | 实现/静态契约通过；live Compose 待 Docker 宿主机 |
-| M12 | 高级 Runtime/CUDA | Prefix Cache、Chunked Prefill、INT8/INT4、融合 Sampling、FP8 KV、Memory Pool；按 Profile 决策 | 未开始 |
+| M12 | 高级 Runtime/CUDA | Prefix Cache、Chunked Prefill、INT8/INT4、融合 Sampling、FP8 KV、Memory Pool；按 Profile 决策 | M12.1 Ragged Paged Decode 已通过；其余按新 Profile 决策 |
 | M13 | GPU 编程与框架对照 | Triton/CUTLASS/CuTe 基准；对照 vLLM/SGLang/TRT-LLM；至少一个小型 upstream PR | 未开始 |
 
 ## 为什么调整了原顺序

@@ -34,6 +34,7 @@ class ExecutionGroup:
     input_token_count: int
     cache_length_before: int
     duration_s: float
+    cache_lengths_before: tuple[int, ...] = ()
 
     @property
     def batch_size(self) -> int:
@@ -83,12 +84,15 @@ class ContinuousBatchEngine:
         scheduler: FCFSScheduler,
         *,
         decode_dispatcher: CUDAGraphDecodeDispatcher | None = None,
+        ragged_decode: bool = True,
         clock: Callable[[], float] = time.perf_counter,
     ) -> None:
         if not isinstance(scheduler, FCFSScheduler):
             raise TypeError("scheduler must be an FCFSScheduler")
         if not callable(clock):
             raise TypeError("clock must be callable")
+        if type(ragged_decode) is not bool:
+            raise TypeError("ragged_decode must be a bool")
         if decode_dispatcher is not None and (
             not isinstance(decode_dispatcher, CUDAGraphDecodeDispatcher)
             or decode_dispatcher.executor is not scheduler.executor
@@ -99,6 +103,7 @@ class ContinuousBatchEngine:
         self.scheduler = scheduler
         self.executor = scheduler.executor
         self.decode_dispatcher = decode_dispatcher
+        self.ragged_decode = ragged_decode
         self._clock = clock
         self._states: dict[str, EngineRequestState] = {}
         self._iteration = 0
@@ -150,7 +155,7 @@ class ContinuousBatchEngine:
         input_tokens = 0
         processed_requests = 0
 
-        decode_by_length: dict[int, list[str]] = defaultdict(list)
+        decode_by_length: dict[int, list[tuple[str, int]]] = defaultdict(list)
         for request_id in self.scheduler.running_request_ids():
             if request_id in newly_admitted:
                 continue
@@ -161,24 +166,38 @@ class ContinuousBatchEngine:
             if request.slot_id is None:
                 raise RuntimeError("RUNNING request has no cache slot")
             length = self.executor.cache.snapshot((request.slot_id,)).lengths[0]
-            decode_by_length[length].append(request_id)
+            group_key = length
+            if self.decode_dispatcher is not None and self.ragged_decode:
+                context_bucket = self.decode_dispatcher.context_bucket_for(length + 1)
+                if context_bucket is not None:
+                    group_key = context_bucket
+            decode_by_length[group_key].append((request_id, length))
 
-        for cache_length, request_ids in decode_by_length.items():
-            group = tuple(request_ids)
-            group_started_at = float(self._clock())
-            generated = self._execute_decode_group(group, finished, failed)
-            decode_groups.append(
-                ExecutionGroup(
-                    phase="decode",
-                    request_ids=group,
-                    input_token_count=len(group),
-                    cache_length_before=cache_length,
-                    duration_s=float(self._clock()) - group_started_at,
+        max_decode_batch = (
+            max(self.decode_dispatcher.batch_buckets)
+            if self.decode_dispatcher is not None
+            else self.executor.runtime.max_batch_size
+        )
+        for grouped_requests in decode_by_length.values():
+            for offset in range(0, len(grouped_requests), max_decode_batch):
+                chunk = grouped_requests[offset : offset + max_decode_batch]
+                group = tuple(request_id for request_id, _ in chunk)
+                cache_lengths = tuple(length for _, length in chunk)
+                group_started_at = float(self._clock())
+                generated = self._execute_decode_group(group, finished, failed)
+                decode_groups.append(
+                    ExecutionGroup(
+                        phase="decode",
+                        request_ids=group,
+                        input_token_count=len(group),
+                        cache_length_before=max(cache_lengths),
+                        duration_s=float(self._clock()) - group_started_at,
+                        cache_lengths_before=cache_lengths,
+                    )
                 )
-            )
-            input_tokens += len(group)
-            processed_requests += len(group)
-            output_tokens += generated
+                input_tokens += len(group)
+                processed_requests += len(group)
+                output_tokens += generated
 
         prefill_by_length: dict[int, list[str]] = defaultdict(list)
         for request_id in admission.admitted_request_ids:
