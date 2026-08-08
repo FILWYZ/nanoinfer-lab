@@ -1,0 +1,122 @@
+{
+  "environment": {
+    "torch": "2.13.0+cu130",
+    "torch_cuda": "13.0",
+    "device": "cuda:0",
+    "device_name": "NVIDIA GeForce RTX 5060",
+    "dtype": "float16"
+  },
+  "model": {
+    "vocab_size": 2048,
+    "hidden_size": 256,
+    "intermediate_size": 768,
+    "num_hidden_layers": 4,
+    "num_attention_heads": 8,
+    "num_key_value_heads": 2,
+    "max_position_embeddings": 256,
+    "rope_theta": 10000.0,
+    "rms_norm_eps": 1e-06,
+    "tie_word_embeddings": true,
+    "dropout": 0.0,
+    "attention_head_dim": null,
+    "attention_bias": false,
+    "qk_norm": false,
+    "rope_style": "interleaved"
+  },
+  "runtime": {
+    "fixed": {
+      "device": "cuda:0",
+      "dtype": "float16",
+      "max_batch_size": 8,
+      "max_sequence_length": 256,
+      "cache_capacity_tokens": 2048,
+      "attention_backend": "sdpa",
+      "cache_backend": "fixed",
+      "kv_block_size": 16
+    },
+    "paged": {
+      "device": "cuda:0",
+      "dtype": "float16",
+      "max_batch_size": 8,
+      "max_sequence_length": 256,
+      "cache_capacity_tokens": 512,
+      "attention_backend": "sdpa",
+      "cache_backend": "paged",
+      "kv_block_size": 16
+    }
+  },
+  "correctness": {
+    "fixed_vs_paged_max_abs_diff_per_step": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "max_abs_diff": 0.0,
+    "passed": true
+  },
+  "capacity": {
+    "workload": {
+      "active_requests": 8,
+      "tokens_per_request": 32,
+      "used_tokens": 256
+    },
+    "fixed": {
+      "active": {
+        "backend": "fixed",
+        "total_capacity_tokens": 2048,
+        "allocated_capacity_tokens": 2048,
+        "used_tokens": 256,
+        "free_capacity_tokens": 0,
+        "total_blocks": 8,
+        "allocated_blocks": 8,
+        "free_blocks": 0,
+        "utilization": 0.125,
+        "reservation_efficiency": 0.125,
+        "physical_bytes": 2097152
+      },
+      "release_and_request_id_reuse_passed": true,
+      "oom_rollback_passed": null
+    },
+    "paged": {
+      "active": {
+        "backend": "paged",
+        "total_capacity_tokens": 512,
+        "allocated_capacity_tokens": 256,
+        "used_tokens": 256,
+        "free_capacity_tokens": 256,
+        "total_blocks": 32,
+        "allocated_blocks": 16,
+        "free_blocks": 16,
+        "utilization": 0.5,
+        "reservation_efficiency": 1.0,
+        "physical_bytes": 524288
+      },
+      "release_and_request_id_reuse_passed": true,
+      "oom_rollback_passed": true
+    },
+    "physical_memory_reduction_fraction": 0.75
+  },
+  "latency_baseline": {
+    "fixed": {
+      "ttft_p50_ms": 2.9090285097481683,
+      "tpot_p50_ms": 2.656719501828775,
+      "ttft_samples": 20,
+      "tpot_samples": 160
+    },
+    "paged": {
+      "ttft_p50_ms": 3.3835680078482255,
+      "tpot_p50_ms": 2.8753585065715015,
+      "ttft_samples": 20,
+      "tpot_samples": 160
+    },
+    "paged_vs_fixed": {
+      "ttft_ratio": 1.1631264514974238,
+      "tpot_ratio": 1.0822966085024124
+    }
+  },
+  "interpretation": {
+    "paged_is_cuda_kernel_fused": false,
+    "latency_is_a_regression_gate_not_the_current_optimization_target": true,
+    "next_dependency": "request scheduler and admission control"
+  }
+}

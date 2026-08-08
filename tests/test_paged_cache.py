@@ -1,0 +1,259 @@
+from __future__ import annotations
+
+import unittest
+from dataclasses import replace
+from unittest import mock
+
+import torch
+
+from nanoinfer.cache import KVCacheStorage
+from nanoinfer.config import ModelConfig, RuntimeConfig
+from nanoinfer.executor import ReferenceExecutor
+from nanoinfer.model import NanoInferModel
+from nanoinfer.paged_cache import BlockAllocator, BlockTable, PagedKVCacheStorage
+
+
+def model_config() -> ModelConfig:
+    return ModelConfig(
+        vocab_size=32,
+        hidden_size=16,
+        intermediate_size=48,
+        num_hidden_layers=2,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+        max_position_embeddings=8,
+    )
+
+
+def runtime_config(
+    backend: str,
+    *,
+    max_batch_size: int = 2,
+    capacity: int = 16,
+) -> RuntimeConfig:
+    return RuntimeConfig(
+        device="cpu",
+        dtype="float32",
+        max_batch_size=max_batch_size,
+        max_sequence_length=8,
+        cache_capacity_tokens=capacity,
+        attention_backend="eager",
+        cache_backend=backend,
+        kv_block_size=4,
+    )
+
+
+class BlockManagementTest(unittest.TestCase):
+    def test_allocator_is_atomic_and_deterministically_reuses_blocks(self) -> None:
+        allocator = BlockAllocator(3)
+        first = allocator.allocate(2)
+        self.assertEqual(first, (0, 1))
+        with self.assertRaisesRegex(RuntimeError, "out of blocks"):
+            allocator.allocate(2)
+        self.assertEqual(allocator.allocated_blocks, 2)
+        allocator.free((0,))
+        self.assertEqual(allocator.allocate(1), (0,))
+        with self.assertRaisesRegex(RuntimeError, "not allocated"):
+            allocator.free((2,))
+
+    def test_block_table_maps_across_boundaries(self) -> None:
+        table = BlockTable(max_blocks=3)
+        table.extend((7, 2))
+        self.assertEqual(table.physical_location(0, 4), (7, 0))
+        self.assertEqual(table.physical_location(3, 4), (7, 3))
+        self.assertEqual(table.physical_location(4, 4), (2, 0))
+        self.assertEqual(table.physical_location(7, 4), (2, 3))
+
+
+class PagedKVCacheTest(unittest.TestCase):
+    def build_cache(self, *, capacity: int = 16) -> PagedKVCacheStorage:
+        return PagedKVCacheStorage(
+            model_config(),
+            runtime_config("paged", capacity=capacity),
+            device=torch.device("cpu"),
+            dtype=torch.float32,
+        )
+
+    def test_cross_block_append_read_release_and_reuse(self) -> None:
+        cache = self.build_cache()
+        slots = cache.lease(1)
+        first_keys = [torch.randn(1, 2, 3, 4) for _ in range(2)]
+        first_values = [torch.randn(1, 2, 3, 4) for _ in range(2)]
+        cache.append_all_layers(
+            slots,
+            expected_start=0,
+            layer_keys=first_keys,
+            layer_values=first_values,
+        )
+        second_keys = [torch.randn(1, 2, 3, 4) for _ in range(2)]
+        second_values = [torch.randn(1, 2, 3, 4) for _ in range(2)]
+        cache.append_all_layers(
+            slots,
+            expected_start=3,
+            layer_keys=second_keys,
+            layer_values=second_values,
+        )
+        keys, values = cache.read_layer(1, slots)
+        torch.testing.assert_close(
+            keys, torch.cat((first_keys[1], second_keys[1]), dim=2)
+        )
+        torch.testing.assert_close(
+            values,
+            torch.cat((first_values[1], second_values[1]), dim=2),
+        )
+        allocated = tuple(cache.request_state(slots[0]).block_table.block_ids)
+        self.assertEqual(allocated, (0, 1))
+        cache.release(slots)
+        self.assertEqual(cache.metrics().allocated_blocks, 0)
+        reused = cache.lease(1)
+        retry_keys = [torch.randn(1, 2, 1, 4) for _ in range(2)]
+        cache.append_all_layers(
+            reused,
+            expected_start=0,
+            layer_keys=retry_keys,
+            layer_values=retry_keys,
+        )
+        self.assertEqual(cache.request_state(reused[0]).block_table.block_ids, [0])
+
+    def test_oom_does_not_mutate_lengths_or_leak_blocks(self) -> None:
+        cache = self.build_cache(capacity=8)
+        slots = cache.lease(2)
+        initial = [torch.randn(2, 2, 4, 4) for _ in range(2)]
+        cache.append_all_layers(
+            slots,
+            expected_start=0,
+            layer_keys=initial,
+            layer_values=initial,
+        )
+        before = cache.metrics()
+        overflow = [torch.randn(2, 2, 1, 4) for _ in range(2)]
+        with self.assertRaisesRegex(RuntimeError, "out of blocks"):
+            cache.append_all_layers(
+                slots,
+                expected_start=4,
+                layer_keys=overflow,
+                layer_values=overflow,
+            )
+        self.assertEqual(cache.snapshot(slots).lengths, (4, 4))
+        self.assertEqual(cache.metrics().allocated_blocks, before.allocated_blocks)
+
+    def test_metrics_distinguish_pool_utilization_from_block_efficiency(self) -> None:
+        cache = self.build_cache()
+        slots = cache.lease(1)
+        values = [torch.randn(1, 2, 3, 4) for _ in range(2)]
+        cache.append_all_layers(
+            slots,
+            expected_start=0,
+            layer_keys=values,
+            layer_values=values,
+        )
+        metrics = cache.metrics()
+        self.assertEqual(metrics.used_tokens, 3)
+        self.assertEqual(metrics.allocated_capacity_tokens, 4)
+        self.assertEqual(metrics.utilization, 3 / 16)
+        self.assertEqual(metrics.reservation_efficiency, 3 / 4)
+
+    def test_request_states_can_own_different_logical_lengths(self) -> None:
+        cache = self.build_cache()
+        slots = cache.lease(2)
+        for slot, length in zip(slots, (3, 5)):
+            values = [torch.randn(1, 2, length, 4) for _ in range(2)]
+            cache.append_all_layers(
+                (slot,),
+                expected_start=0,
+                layer_keys=values,
+                layer_values=values,
+            )
+        self.assertEqual(cache.snapshot(slots).lengths, (3, 5))
+        with self.assertRaisesRegex(ValueError, "equal cache lengths"):
+            cache.common_length(slots)
+
+
+class PagedExecutionTest(unittest.TestCase):
+    def test_paged_logits_match_fixed_across_a_block_boundary(self) -> None:
+        torch.manual_seed(11)
+        model = NanoInferModel(model_config()).eval()
+        fixed = ReferenceExecutor(model, runtime_config("fixed"))
+        paged = ReferenceExecutor(model, runtime_config("paged"))
+        fixed_slots = fixed.lease_slots(2)
+        paged_slots = paged.lease_slots(2)
+        prompt = torch.tensor([[1, 2, 3], [4, 5, 6]])
+        fixed_output = fixed.prefill(prompt, fixed_slots)
+        paged_output = paged.prefill(prompt, paged_slots)
+        torch.testing.assert_close(paged_output.logits, fixed_output.logits)
+        for tokens in (torch.tensor([[7], [8]]), torch.tensor([[9], [10]])):
+            fixed_output = fixed.decode(tokens, fixed_slots)
+            paged_output = paged.decode(tokens, paged_slots)
+            torch.testing.assert_close(paged_output.logits, fixed_output.logits)
+        self.assertEqual(paged_output.cache.lengths, (5, 5))
+
+    def test_model_failure_rolls_back_new_blocks(self) -> None:
+        torch.manual_seed(17)
+        executor = ReferenceExecutor(
+            NanoInferModel(model_config()).eval(),
+            runtime_config("paged"),
+        )
+        slots = executor.lease_slots(1)
+        with (
+            mock.patch.object(
+                executor.model.layers[1],
+                "forward_cached_deferred",
+                side_effect=RuntimeError("injected layer failure"),
+            ),
+            self.assertRaisesRegex(RuntimeError, "injected"),
+        ):
+            executor.prefill(torch.tensor([[1, 2, 3]]), slots)
+        self.assertEqual(executor.cache.snapshot(slots).lengths, (0,))
+        self.assertEqual(executor.cache.metrics().allocated_blocks, 0)
+
+    def test_executor_selects_the_requested_backend(self) -> None:
+        model = NanoInferModel(model_config()).eval()
+        fixed = ReferenceExecutor(model, runtime_config("fixed"))
+        paged = ReferenceExecutor(model, runtime_config("paged"))
+        self.assertIsInstance(fixed.cache, KVCacheStorage)
+        self.assertIsInstance(paged.cache, PagedKVCacheStorage)
+
+    @unittest.skipUnless(torch.cuda.is_available(), "CUDA is required")
+    def test_cuda_fp16_paged_logits_match_fixed(self) -> None:
+        torch.manual_seed(23)
+        model = (
+            NanoInferModel(model_config())
+            .eval()
+            .to(device="cuda:0", dtype=torch.float16)
+        )
+        fixed_runtime = replace(
+            runtime_config("fixed"),
+            device="cuda:0",
+            dtype="float16",
+        )
+        paged_runtime = replace(
+            runtime_config("paged"),
+            device="cuda:0",
+            dtype="float16",
+        )
+        fixed = ReferenceExecutor(model, fixed_runtime)
+        paged = ReferenceExecutor(model, paged_runtime)
+        fixed_slots = fixed.lease_slots(1)
+        paged_slots = paged.lease_slots(1)
+        prompt = torch.tensor([[1, 2, 3, 4]], device="cuda:0")
+        fixed_output = fixed.prefill(prompt, fixed_slots)
+        paged_output = paged.prefill(prompt, paged_slots)
+        torch.testing.assert_close(
+            paged_output.logits,
+            fixed_output.logits,
+            atol=2e-3,
+            rtol=2e-3,
+        )
+        next_tokens = torch.tensor([[5]], device="cuda:0")
+        fixed_output = fixed.decode(next_tokens, fixed_slots)
+        paged_output = paged.decode(next_tokens, paged_slots)
+        torch.testing.assert_close(
+            paged_output.logits,
+            fixed_output.logits,
+            atol=2e-3,
+            rtol=2e-3,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

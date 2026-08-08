@@ -2,7 +2,7 @@
 
 from .comparison import ComparisonReport, compare_tensors
 from .baseline import BaselineResult, CachedBaselineResult
-from .cache import CacheSnapshot, KVCacheStorage
+from .cache import CacheSnapshot, KVCacheBackend, KVCacheMetrics, KVCacheStorage
 from .config import (
     ModelConfig,
     NanoInferConfig,
@@ -29,6 +29,13 @@ from .huggingface import (
     load_safetensors_state_dict,
 )
 from .model import NanoInferModel
+from .paged_cache import (
+    BlockAllocator,
+    BlockTable,
+    KVBlockPool,
+    PagedKVCacheStorage,
+    RequestKVState,
+)
 from .weights import (
     LoadReport,
     WeightLoadError,
@@ -50,13 +57,20 @@ __all__ = [
     "HFModelMetadata",
     "HFTokenizer",
     "HuggingFaceAssetError",
+    "BlockAllocator",
+    "BlockTable",
+    "KVBlockPool",
+    "KVCacheBackend",
+    "KVCacheMetrics",
     "KVCacheStorage",
     "LoadReport",
     "ModelConfig",
     "NanoInferConfig",
     "NanoInferModel",
+    "PagedKVCacheStorage",
     "ReferenceExecutor",
     "RuntimeConfig",
+    "RequestKVState",
     "UnsupportedConfigurationError",
     "WeightLoadError",
     "adapt_hf_config",

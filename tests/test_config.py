@@ -90,6 +90,32 @@ class ConfigTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "fixed-slot"):
             valid_runtime(cache_capacity_tokens=15).validate_structure()
 
+    def test_paged_cache_allows_pool_overcommit(self) -> None:
+        runtime = valid_runtime(
+            cache_backend="paged",
+            cache_capacity_tokens=8,
+            kv_block_size=4,
+        )
+        runtime.validate_structure()
+
+    def test_paged_cache_requires_one_full_request_and_whole_blocks(self) -> None:
+        with self.assertRaisesRegex(ValueError, "paged"):
+            valid_runtime(
+                cache_backend="paged",
+                cache_capacity_tokens=4,
+                kv_block_size=4,
+            ).validate_structure()
+        with self.assertRaisesRegex(ValueError, "divisible"):
+            valid_runtime(
+                cache_backend="paged",
+                cache_capacity_tokens=10,
+                kv_block_size=4,
+            ).validate_structure()
+
+    def test_unknown_cache_backend_is_rejected(self) -> None:
+        with self.assertRaisesRegex(ValueError, "cache_backend"):
+            valid_runtime(cache_backend="typo").validate_structure()
+
     def test_cpu_float16_is_rejected_by_support_matrix(self) -> None:
         with self.assertRaisesRegex(UnsupportedConfigurationError, "float16"):
             NanoInferConfig(

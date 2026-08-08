@@ -8,13 +8,13 @@
 ## 一分钟了解项目
 
 NanoInfer 从独立 PyTorch Reference Model 出发，完成了严格权重加载、Full-Prefix、
-Prefill、单 token Decode、固定槽位连续 KV Cache 和可配置 Sampling，并使用四类
+Prefill、单 token Decode、Fixed/Paged KV Cache 和可配置 Sampling，并使用四类
 自定义 CUDA 融合算子优化 FP16 Cached Decode。
 
-当前正在推进下一代 Runtime 主线：Hugging Face `config.json` / safetensors /
-tokenizer、Llama/Qwen Adapter、GQA/MQA、显式 head dimension、Q/K Norm、HF RoPE
-与 BF16。执行顺序与完成门禁见 [ROADMAP.md](./docs/ROADMAP.md)，教学与个人验收顺序
-见 [LEARNING_PLAN.md](./docs/LEARNING_PLAN.md)。
+当前已完成 Hugging Face/Qwen 接入以及 Paged KV 的 BlockPool、Allocator、BlockTable、
+Request KV 状态、事务回滚和容量指标。下一工程阶段是 Request Scheduler；执行顺序与
+完成门禁见 [ROADMAP.md](./docs/ROADMAP.md)，教学与个人验收顺序见
+[LEARNING_PLAN.md](./docs/LEARNING_PLAN.md)。
 
 主负载：RTX 5060、L8/C512/I1408/H8、FP16 SDPA、B1/P128/O32。
 
@@ -27,7 +27,8 @@ tokenizer、Llama/Qwen Adapter、GQA/MQA、显式 head dimension、Q/K Norm、HF
 验证结果：
 
 - 6 组 B/P Shape Sweep：Cached 相对 Full-Prefix TPOT 提速 `3.07-3.65x`；
-- 73/73 全量测试在普通与 `CUDA_LAUNCH_BLOCKING=1` 模式均通过；
+- 106/106 全量测试及 13 个参数化子测试在普通与
+  `CUDA_LAUNCH_BLOCKING=1` 模式均通过；
 - 21/21 自定义算子通过 Compute Sanitizer memcheck，`0 errors`；
 - MiniMind 同权重 Full-Prefix 作为外部正确性 Oracle。
 
@@ -56,6 +57,9 @@ tokenizer、Llama/Qwen Adapter、GQA/MQA、显式 head dimension、Q/K Norm、HF
 - Full-Prefix、Prefill、单 token Decode；
 - `[layers, slots, Hkv, Tmax, head_dim]` 连续 K/V storage；
 - slot lease/release、容量检查、逻辑长度与 staged append；
+- `[layers, blocks, Hkv, block_size, head_dim]` Paged KV Block Pool；
+- BlockAllocator、BlockTable、RequestKVState、事务式 append/abort 和 OOM 回滚；
+- Fixed/Paged 运行时选择以及 utilization、reservation efficiency、物理字节指标；
 - EOS、PAD、最大新 token、finish reason 与异常回收。
 - Greedy、Temperature、Top-K、Top-P、Repetition Penalty、多 EOS、Stop token
   sequence 与可复现随机种子。
@@ -90,7 +94,7 @@ flowchart TD
     G --> H["Full-prefix oracle path"]
     G --> I["Prefill"]
     G --> J["Single-token Decode"]
-    I --> K["Fixed-slot KV Cache"]
+    I --> K["Fixed / Paged KV Cache"]
     J --> K
     I --> L["Greedy generation"]
     J --> L
@@ -207,6 +211,7 @@ NanoInfer/
 - [完整技术报告](./docs/TECHNICAL_REPORT.zh-CN.md)
 - [HF/Qwen 真实模型验证](./docs/HF_QWEN_VALIDATION.md)
 - [HF/Qwen 阶段优化报告](./docs/PHASE1_HF_QWEN_OPTIMIZATION_REPORT.zh-CN.md)
+- [M3 Paged KV 优化工程报告](./docs/M3_PAGED_KV_OPTIMIZATION_REPORT.zh-CN.md)
 - [后续工程 Roadmap](./docs/ROADMAP.md)
 - [模块化学习计划](./docs/LEARNING_PLAN.md)
 - [结构化优化汇总](./artifacts/day07_rmsnorm/optimization_summary.json)
@@ -217,8 +222,9 @@ NanoInfer/
 - 单 GPU；GQA/MQA 已进入 Reference 路径，现有 RoPE+KV CUDA 融合算子仍只加速
   interleaved-RoPE MHA/FP16，HF GQA/BF16 走可审计 fallback；
 - Cached batch 要求所有 slot 逻辑长度相同；
-- 尚无 Paged KV、mixed-length/Continuous Batching、Scheduler、网络 API、量化、
-  CUDA Graph 或多 GPU；
+- Paged KV 已完成正确性与容量管理基线，但 Attention 前仍会 materialize 连续 K/V，
+  尚无直接消费 BlockTable 的 Paged Attention CUDA Kernel；
+- 尚无 mixed-length/Continuous Batching、Scheduler、网络 API、量化、CUDA Graph 或多 GPU；
 - CUDA 快路径面向 contiguous FP16，其余情况走 Reference fallback；
 - 既有性能基准使用 synthetic token IDs，不包含 tokenizer、网络与排队时间；真实
   Qwen 已完成正确性验证，但尚未完成在线 Serving 性能基准；

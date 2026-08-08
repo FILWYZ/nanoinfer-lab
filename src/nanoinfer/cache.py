@@ -16,7 +16,28 @@ class CacheSnapshot:
     lengths: tuple[int, ...]
 
 
-class KVCacheStorage:
+@dataclass(frozen=True)
+class KVCacheMetrics:
+    """Backend-independent capacity counters for admission and observability."""
+
+    backend: str
+    total_capacity_tokens: int
+    allocated_capacity_tokens: int
+    used_tokens: int
+    free_capacity_tokens: int
+    total_blocks: int
+    allocated_blocks: int
+    free_blocks: int
+    utilization: float
+    reservation_efficiency: float
+    physical_bytes: int
+
+
+class KVCacheBackend:
+    """Marker base for cache backends accepted by the model hot path."""
+
+
+class KVCacheStorage(KVCacheBackend):
     """Own K/V tensors shaped [L, slots, Hkv, Tmax, D]."""
 
     def __init__(
@@ -154,6 +175,48 @@ class KVCacheStorage:
         self._validate_layer_index(layer_index)
         return self.keys[layer_index], self.values[layer_index]
 
+    def stage_rotated_layer(
+        self,
+        layer_index: int,
+        slot_ids: Sequence[int],
+        *,
+        expected_start: int,
+        queries: torch.Tensor,
+        keys: torch.Tensor,
+        values: torch.Tensor,
+        cos_cache: torch.Tensor,
+        sin_cache: torch.Tensor,
+        position_ids: torch.Tensor,
+        slot_indices: torch.Tensor,
+        rope_style: str,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Apply RoPE and stage K/V through the fixed-slot fused operator."""
+
+        from .ops import rope_kv_append
+
+        key_storage, value_storage = self.layer_storage(layer_index)
+        rotated_queries = rope_kv_append(
+            queries,
+            keys,
+            values,
+            cos_cache,
+            sin_cache,
+            position_ids,
+            key_storage,
+            value_storage,
+            tuple(slot_ids),
+            start=expected_start,
+            slot_indices=slot_indices,
+            rope_style=rope_style,
+        )
+        cached_keys, cached_values = self.read_staged_layer(
+            layer_index,
+            slot_ids,
+            expected_start=expected_start,
+            append_length=int(keys.shape[2]),
+        )
+        return rotated_queries, cached_keys, cached_values
+
     def slot_index_tensor(self, slot_ids: Sequence[int]) -> torch.Tensor:
         """Return reusable device slot indices; contiguous slots are a view."""
 
@@ -290,6 +353,42 @@ class KVCacheStorage:
         for slot_id in normalized:
             self._lengths[slot_id] = end
         return self.snapshot(normalized)
+
+    def abort_append(
+        self,
+        slot_ids: Sequence[int],
+        *,
+        expected_start: int,
+    ) -> None:
+        """Discard staged visibility; fixed physical writes are overwritten later."""
+
+        normalized = self._validate_slot_ids(slot_ids, require_leased=True)
+        self._validate_expected_start(normalized, expected_start)
+
+    def metrics(self) -> KVCacheMetrics:
+        total = self.num_slots * self.max_sequence_length
+        leased = sum(self._leased)
+        allocated = leased * self.max_sequence_length
+        used = sum(
+            length for length, is_leased in zip(self._lengths, self._leased) if is_leased
+        )
+        physical_bytes = (
+            self.keys.numel() * self.keys.element_size()
+            + self.values.numel() * self.values.element_size()
+        )
+        return KVCacheMetrics(
+            backend="fixed",
+            total_capacity_tokens=total,
+            allocated_capacity_tokens=allocated,
+            used_tokens=used,
+            free_capacity_tokens=total - allocated,
+            total_blocks=self.num_slots,
+            allocated_blocks=leased,
+            free_blocks=self.num_slots - leased,
+            utilization=used / total if total else 0.0,
+            reservation_efficiency=used / allocated if allocated else 0.0,
+            physical_bytes=physical_bytes,
+        )
 
     def append_all_layers(
         self,

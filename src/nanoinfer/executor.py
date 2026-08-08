@@ -6,9 +6,10 @@ from dataclasses import dataclass
 
 import torch
 
-from .cache import CacheSnapshot, KVCacheStorage
+from .cache import CacheSnapshot, KVCacheBackend, KVCacheStorage
 from .config import RuntimeConfig
 from .model import NanoInferModel
+from .paged_cache import PagedKVCacheStorage
 
 
 @dataclass(frozen=True)
@@ -28,7 +29,14 @@ class ReferenceExecutor:
         self.runtime = runtime
         self.model.eval()
         parameter = next(model.parameters())
-        self.cache = KVCacheStorage(
+        cache_type: type[KVCacheBackend]
+        if runtime.cache_backend == "fixed":
+            cache_type = KVCacheStorage
+        elif runtime.cache_backend == "paged":
+            cache_type = PagedKVCacheStorage
+        else:
+            raise ValueError(f"unknown cache backend: {runtime.cache_backend!r}")
+        self.cache = cache_type(
             model.config,
             runtime,
             device=parameter.device,

@@ -9,10 +9,10 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from .cache import KVCacheBackend
 from .config import ModelConfig
-from .ops import add_rmsnorm, rmsnorm, rope_kv_append, swiglu
+from .ops import add_rmsnorm, rmsnorm, swiglu
 from .rope import apply_rope, build_rope_cache
-
 
 _CACHED_SDPA_MASK_FAST_PATH_ENABLED = os.environ.get(
     "NANOINFER_DISABLE_SDPA_MASK_FAST_PATH",
@@ -285,7 +285,7 @@ class CausalSelfAttention(nn.Module):
         self,
         inputs: torch.Tensor,
         position_ids: torch.Tensor,
-        cache: "KVCacheStorage",
+        cache: KVCacheBackend,
         layer_index: int,
         slot_ids: tuple[int, ...],
         slot_indices: torch.Tensor,
@@ -294,13 +294,11 @@ class CausalSelfAttention(nn.Module):
         *,
         implementation: str,
     ) -> torch.Tensor:
-        from .cache import KVCacheStorage
-
         if implementation not in {"eager", "sdpa"}:
             raise ValueError("implementation must be 'eager' or 'sdpa'")
-        if not isinstance(cache, KVCacheStorage):
-            raise TypeError("cache must be a KVCacheStorage")
-        batch_size, sequence_length, hidden_size = inputs.shape
+        if not isinstance(cache, KVCacheBackend):
+            raise TypeError("cache must implement KVCacheBackend")
+        batch_size, _, hidden_size = inputs.shape
         if hidden_size != self.hidden_size:
             raise ValueError("cached attention inputs must have shape [B,T,C]")
         if len(slot_ids) != batch_size:
@@ -321,26 +319,18 @@ class CausalSelfAttention(nn.Module):
             queries = self.query_norm(queries)
         if self.key_norm is not None:
             new_keys = self.key_norm(new_keys)
-        key_cache, value_cache = cache.layer_storage(layer_index)
-        queries = rope_kv_append(
-            queries,
-            new_keys,
-            new_values,
-            self.cos_cache,
-            self.sin_cache,
-            position_ids,
-            key_cache,
-            value_cache,
-            slot_ids,
-            start=past_length,
-            slot_indices=slot_indices,
-            rope_style=self.rope_style,
-        )
-        all_keys, all_values = cache.read_staged_layer(
+        queries, all_keys, all_values = cache.stage_rotated_layer(
             layer_index,
             slot_ids,
             expected_start=past_length,
-            append_length=sequence_length,
+            queries=queries,
+            keys=new_keys,
+            values=new_values,
+            cos_cache=self.cos_cache,
+            sin_cache=self.sin_cache,
+            position_ids=position_ids,
+            slot_indices=slot_indices,
+            rope_style=self.rope_style,
         )
         context = self._attention_with_absolute_mask(
             queries,
@@ -423,7 +413,7 @@ class TransformerBlock(nn.Module):
         self,
         inputs: torch.Tensor,
         position_ids: torch.Tensor,
-        cache: "KVCacheStorage",
+        cache: KVCacheBackend,
         layer_index: int,
         slot_ids: tuple[int, ...],
         slot_indices: torch.Tensor,
@@ -451,7 +441,7 @@ class TransformerBlock(nn.Module):
         inputs: torch.Tensor,
         attention_inputs: torch.Tensor,
         position_ids: torch.Tensor,
-        cache: "KVCacheStorage",
+        cache: KVCacheBackend,
         layer_index: int,
         slot_ids: tuple[int, ...],
         slot_indices: torch.Tensor,
@@ -556,16 +546,14 @@ class NanoInferModel(nn.Module):
     def forward_with_cache(
         self,
         input_ids: torch.Tensor,
-        cache: "KVCacheStorage",
+        cache: KVCacheBackend,
         slot_ids: tuple[int, ...],
         *,
         attention_backend: str,
         validate_token_values: bool = True,
     ) -> torch.Tensor:
-        from .cache import KVCacheStorage
-
-        if not isinstance(cache, KVCacheStorage):
-            raise TypeError("cache must be a KVCacheStorage")
+        if not isinstance(cache, KVCacheBackend):
+            raise TypeError("cache must implement KVCacheBackend")
         batch_size, sequence_length = self._validate_input_ids(
             input_ids,
             validate_token_values=validate_token_values,
@@ -596,61 +584,68 @@ class NanoInferModel(nn.Module):
         )
         slot_indices = cache.slot_index_tensor(slot_ids)
 
-        hidden = self.token_embedding(input_ids)
-        if _DEFERRED_RESIDUAL_ENABLED:
-            pending_residual = None
-            for layer_index, layer in enumerate(self.layers):
-                if pending_residual is None:
-                    layer_inputs = hidden
-                    attention_inputs = layer.attention_norm(hidden)
-                else:
-                    layer_inputs, attention_inputs = add_rmsnorm(
-                        hidden,
-                        pending_residual,
-                        layer.attention_norm.weight,
-                        layer.attention_norm.eps,
+        try:
+            hidden = self.token_embedding(input_ids)
+            if _DEFERRED_RESIDUAL_ENABLED:
+                pending_residual = None
+                for layer_index, layer in enumerate(self.layers):
+                    if pending_residual is None:
+                        layer_inputs = hidden
+                        attention_inputs = layer.attention_norm(hidden)
+                    else:
+                        layer_inputs, attention_inputs = add_rmsnorm(
+                            hidden,
+                            pending_residual,
+                            layer.attention_norm.weight,
+                            layer.attention_norm.eps,
+                        )
+                    hidden, pending_residual = layer.forward_cached_deferred(
+                        layer_inputs,
+                        attention_inputs,
+                        position_ids,
+                        cache,
+                        layer_index,
+                        slot_ids,
+                        slot_indices,
+                        past_length,
+                        key_positions,
+                        attention_backend=attention_backend,
                     )
-                hidden, pending_residual = layer.forward_cached_deferred(
-                    layer_inputs,
-                    attention_inputs,
-                    position_ids,
-                    cache,
-                    layer_index,
-                    slot_ids,
-                    slot_indices,
-                    past_length,
-                    key_positions,
-                    attention_backend=attention_backend,
-                )
-            if pending_residual is None:
-                raise RuntimeError("model must contain at least one Transformer layer")
-            _, final_inputs = add_rmsnorm(
-                hidden,
-                pending_residual,
-                self.final_norm.weight,
-                self.final_norm.eps,
-            )
-        else:
-            for layer_index, layer in enumerate(self.layers):
-                hidden = layer.forward_cached(
+                if pending_residual is None:
+                    raise RuntimeError("model must contain at least one Transformer layer")
+                _, final_inputs = add_rmsnorm(
                     hidden,
-                    position_ids,
-                    cache,
-                    layer_index,
-                    slot_ids,
-                    slot_indices,
-                    past_length,
-                    key_positions,
-                    attention_backend=attention_backend,
+                    pending_residual,
+                    self.final_norm.weight,
+                    self.final_norm.eps,
                 )
-            final_inputs = self.final_norm(hidden)
-        logits = self.lm_head(final_inputs)
-        cache.commit_append(
-            slot_ids,
-            expected_start=past_length,
-            append_length=sequence_length,
-        )
-        return logits
+            else:
+                for layer_index, layer in enumerate(self.layers):
+                    hidden = layer.forward_cached(
+                        hidden,
+                        position_ids,
+                        cache,
+                        layer_index,
+                        slot_ids,
+                        slot_indices,
+                        past_length,
+                        key_positions,
+                        attention_backend=attention_backend,
+                    )
+                final_inputs = self.final_norm(hidden)
+            logits = self.lm_head(final_inputs)
+            cache.commit_append(
+                slot_ids,
+                expected_start=past_length,
+                append_length=sequence_length,
+            )
+            return logits
+        except Exception:
+            cache.abort_append(
+                slot_ids,
+                expected_start=past_length,
+            )
+            raise
 
     def _validate_input_ids(
         self,

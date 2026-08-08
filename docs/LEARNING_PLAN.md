@@ -1,6 +1,6 @@
 # NanoInfer 学习计划
 
-更新日期：2026-08-07
+更新日期：2026-08-08
 
 ## 固定教学流程
 
@@ -16,7 +16,25 @@
 工程状态与个人掌握状态分开记录。代码测试通过只代表“工程完成”；只有完成检测和
 纠错，才代表“已掌握”。
 
-## 当前课程：真实模型接入
+## 当前课程：Paged KV Cache（工程已通过，教学待开始）
+
+本模块已有完整可运行垂直链路、Fixed/Paged 数值 Oracle、OOM/异常回滚测试和 RTX 5060
+容量/延迟 Artifact。教学入口为
+[M3 Paged KV 优化工程报告](./M3_PAGED_KV_OPTIMIZATION_REPORT.zh-CN.md)。
+
+固定教学顺序：
+
+1. 运行 Fixed/Paged Prefill → Decode → Release 的完整链路；
+2. 讲 BlockPool、Allocator、BlockTable、RequestKVState；
+3. 讲 stage/commit/abort 事务和异常路径；
+4. 讲容量指标、v1 逐 token 写入瓶颈和 v2 Block chunk 优化；
+5. 全部讲解完成后统一检测；
+6. 根据回答纠错；
+7. 纠错完成后给 30 秒、2 分钟和追问版面试模板。
+
+个人掌握状态：**未检测，不标记已掌握**。
+
+## 已完成课程材料：真实模型接入
 
 ### 模块 A：先把 Qwen 跑起来
 
@@ -43,7 +61,7 @@
 - EOS、多 EOS、Stop token/字符串和流式解码边界；
 - 随机种子、可复现性和非法参数门禁。
 
-完成 A/B/C 全部讲解后，才进入本阶段检测、纠错和面试回答模板。
+完成 A/B/C 全部讲解后，才进入该阶段检测、纠错和面试回答模板。
 
 ## 后续课程模块
 

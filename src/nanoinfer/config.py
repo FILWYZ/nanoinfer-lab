@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import MISSING, dataclass, fields
 import math
-from typing import Any, Mapping, TypeVar
+from collections.abc import Mapping
+from dataclasses import MISSING, dataclass, fields
+from typing import Any, TypeVar
 
 
 class UnsupportedConfigurationError(ValueError):
@@ -201,6 +202,8 @@ class RuntimeConfig:
     max_sequence_length: int
     cache_capacity_tokens: int
     attention_backend: str = "eager"
+    cache_backend: str = "fixed"
+    kv_block_size: int = 16
 
     @classmethod
     def from_dict_strict(cls, values: Mapping[str, Any]) -> RuntimeConfig:
@@ -213,19 +216,34 @@ class RuntimeConfig:
             raise TypeError("dtype must be a non-empty string")
         if not isinstance(self.attention_backend, str) or not self.attention_backend:
             raise TypeError("attention_backend must be a non-empty string")
+        if self.cache_backend not in {"fixed", "paged"}:
+            raise ValueError("cache_backend must be 'fixed' or 'paged'")
         for name in (
             "max_batch_size",
             "max_sequence_length",
             "cache_capacity_tokens",
+            "kv_block_size",
         ):
             _validate_positive_int(name, getattr(self, name))
 
-        required_tokens = self.max_batch_size * self.max_sequence_length
+        if self.cache_backend == "fixed":
+            required_tokens = self.max_batch_size * self.max_sequence_length
+            cache_kind = "fixed-slot"
+        else:
+            required_tokens = self.max_sequence_length
+            cache_kind = "paged"
         if self.cache_capacity_tokens < required_tokens:
             raise ValueError(
-                "cache_capacity_tokens cannot satisfy the declared fixed-slot "
+                f"cache_capacity_tokens cannot satisfy the declared {cache_kind} "
                 f"capacity: got {self.cache_capacity_tokens}, "
                 f"required_at_least={required_tokens}"
+            )
+        if (
+            self.cache_backend == "paged"
+            and self.cache_capacity_tokens % self.kv_block_size != 0
+        ):
+            raise ValueError(
+                "paged cache_capacity_tokens must be divisible by kv_block_size"
             )
 
     @property
