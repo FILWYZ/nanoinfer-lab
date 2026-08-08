@@ -11,7 +11,8 @@
 | M2 GQA/BF16/Sampling | 已通过 | MHA/GQA/MQA、Q/K Norm、BF16 和 Sampling 测试 |
 | M3 Paged KV Cache | 工程已通过；待教学验收 | Fixed/Paged 对齐、Block 生命周期、OOM 回滚、容量/延迟 Artifact |
 | M4 Request Scheduler | 工程已通过；统一教学待后续 | FCFS、三重 Admission、终态释放与 RTX 5060 Artifact |
-| M5 Continuous Batching | 下一工程阶段 | 尚未开始 |
+| M5 Continuous Batching | Grouped 版本工程已通过；统一教学待后续 | 动态加入退出、混合 Phase、吞吐 A/B |
+| M6 CUDA Graph | 下一工程阶段 | 尚未开始 |
 
 ## M3 最终结果
 
@@ -44,19 +45,28 @@ token 的实测：
 
 ## 工程状态与学习状态
 
-M3/M4 的代码、测试、服务器实测与技术文档已经完成；按当前约定先连续推进主体优化，
+M3/M4/M5 的代码、测试、服务器实测与技术文档已经完成；按当前约定先连续推进主体优化，
 个人掌握状态均未检测，因此只标记“工程已通过”，不标记“已掌握”。
+
+## M5 最终结果
+
+- Uniform 8×P16/O8：E2E `189.38 → 39.77 ms`，Token throughput
+  `337.95 → 1609.09 tok/s`，提升 `4.76×`；
+- Mixed 8 requests：E2E `133.46 → 100.97 ms`，Token throughput
+  `337.18 → 445.66 tok/s`，提升 `1.32×`；
+- Continuous 与 Sequential 输出 token 完全一致；
+- 完成后 64/64 Block 空闲；
+- 普通和阻塞回归均为 `124 passed, 13 subtests passed`。
 
 ## 下一步
 
-下一工程阶段为 M5 Continuous Batching：
+下一工程阶段为 M6 CUDA Graph：
 
-1. iteration 级 ScheduledBatch；
-2. 不同 logical length 的 Running Request；
-3. 新请求动态加入与完成请求动态退出；
-4. Prefill/Decode 混合调度；
-5. 请求完成后的 KV Block 即时回收；
-6. Batch size、request/token throughput 和 queue latency 基准。
+1. Graph-friendly Decode 热路径与静态 Buffer；
+2. B1/B2/B4/B8/B16 Graph Bucket；
+3. CUDA Graph Dispatcher；
+4. 实际 Group 到 Bucket 的映射；
+5. Eager/Graph CPU launch 和 TPOT A/B。
 
 ## 证据入口
 
@@ -69,5 +79,9 @@ M3/M4 的代码、测试、服务器实测与技术文档已经完成；按当�
 - `artifacts/m4_scheduler/scheduler_rtx5060_fp16_v1.json`
 - `tests/test_scheduler.py`
 - `scripts/run_scheduler_validation.py`
+- `docs/M5_CONTINUOUS_BATCHING_OPTIMIZATION_REPORT.zh-CN.md`
+- `artifacts/m5_continuous_batching/continuous_batching_rtx5060_fp16_v1.json`
+- `tests/test_continuous_batching.py`
+- `scripts/run_continuous_batching_validation.py`
 - `docs/ROADMAP.md`
 - `docs/LEARNING_PLAN.md`

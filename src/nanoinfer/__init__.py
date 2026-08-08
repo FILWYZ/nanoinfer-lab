@@ -9,6 +9,13 @@ from .config import (
     RuntimeConfig,
     UnsupportedConfigurationError,
 )
+from .continuous_batching import (
+    ContinuousBatchEngine,
+    EngineRequestState,
+    EngineSnapshot,
+    ExecutionGroup,
+    IterationResult,
+)
 from .executor import CachedForwardOutput, ReferenceExecutor
 from .generation import (
     FinishReason,
@@ -63,6 +70,10 @@ __all__ = [
     "CachedBaselineResult",
     "CachedForwardOutput",
     "ComparisonReport",
+    "ContinuousBatchEngine",
+    "EngineRequestState",
+    "EngineSnapshot",
+    "ExecutionGroup",
     "FCFSScheduler",
     "FinishReason",
     "GenerationConfig",
@@ -70,6 +81,7 @@ __all__ = [
     "HFModelMetadata",
     "HFTokenizer",
     "HuggingFaceAssetError",
+    "IterationResult",
     "KVBlockPool",
     "KVCacheBackend",
     "KVCacheMetrics",

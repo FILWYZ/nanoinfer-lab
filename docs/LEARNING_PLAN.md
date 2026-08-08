@@ -21,8 +21,8 @@
 用户已明确要求先完成后续主体优化，再统一进行讲解、检测、纠错和面试模板。因此当前
 不穿插个人检测，但每个工程模块仍同步技术报告、证据和未来教学问题，避免后续无法复盘。
 
-当前工程进度：M3 Paged KV 与 M4 Request Scheduler 已通过，下一阶段为 M5 Continuous
-Batching。
+当前工程进度：M3 Paged KV、M4 Request Scheduler 与 M5 Grouped Continuous Batching
+已通过，下一阶段为 M6 CUDA Graph。
 
 ## 待统一教学模块：Paged KV Cache
 
@@ -39,6 +39,17 @@ Batching。
 5. 全部讲解完成后统一检测；
 6. 根据回答纠错；
 7. 纠错完成后给 30 秒、2 分钟和追问版面试模板。
+
+个人掌握状态：**未检测，不标记已掌握**。
+
+## 待统一教学模块：Continuous Batching
+
+工程材料：
+[M5 Continuous Batching 优化报告](./M5_CONTINUOUS_BATCHING_OPTIMIZATION_REPORT.zh-CN.md)。
+
+后续讲解覆盖 iteration engine loop、Prefill/Decode 动态分组、mixed logical length、动态
+加入退出、即时 KV 回收、Sequential 公平 A/B，以及 Grouped 与 Ragged Paged Attention
+的边界。
 
 个人掌握状态：**未检测，不标记已掌握**。
 

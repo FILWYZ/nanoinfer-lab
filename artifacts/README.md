@@ -23,6 +23,7 @@ with the commands in [VALIDATION.md](../docs/VALIDATION.md).
 | `m3_paged_kv/paged_kv_rtx5060_fp16.json` | Paged KV v1：逐 token 写入的正确性、容量与延迟基线 |
 | `m3_paged_kv/paged_kv_rtx5060_fp16_v2.json` | Paged KV v2：Block chunk 写入后的最终 RTX 5060 结果 |
 | `m4_scheduler/scheduler_rtx5060_fp16_v1.json` | FCFS、Token/KV Admission、故障释放和调度开销证据 |
+| `m5_continuous_batching/continuous_batching_rtx5060_fp16_v1.json` | Uniform/Mixed Sequential vs Continuous 公平 A/B |
 
 Asset hashes, environment and interpretation for the four real-model reports are
 documented in [HF_QWEN_VALIDATION.md](../docs/HF_QWEN_VALIDATION.md).
@@ -30,6 +31,8 @@ Paged KV 的指标定义、v1/v2 A/B 与限制见
 [M3_PAGED_KV_OPTIMIZATION_REPORT.zh-CN.md](../docs/M3_PAGED_KV_OPTIMIZATION_REPORT.zh-CN.md)。
 Scheduler 指标与限制见
 [M4_REQUEST_SCHEDULER_OPTIMIZATION_REPORT.zh-CN.md](../docs/M4_REQUEST_SCHEDULER_OPTIMIZATION_REPORT.zh-CN.md)。
+Continuous Batching 的吞吐证据与边界见
+[M5_CONTINUOUS_BATCHING_OPTIMIZATION_REPORT.zh-CN.md](../docs/M5_CONTINUOUS_BATCHING_OPTIMIZATION_REPORT.zh-CN.md)。
 
 ## Interpretation rules
 

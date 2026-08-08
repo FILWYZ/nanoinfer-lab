@@ -1,0 +1,266 @@
+{
+  "environment": {
+    "torch": "2.13.0+cu130",
+    "torch_cuda": "13.0",
+    "device": "cuda:0",
+    "device_name": "NVIDIA GeForce RTX 5060",
+    "dtype": "float16"
+  },
+  "model": {
+    "vocab_size": 2048,
+    "hidden_size": 256,
+    "intermediate_size": 768,
+    "num_hidden_layers": 4,
+    "num_attention_heads": 8,
+    "num_key_value_heads": 2,
+    "max_position_embeddings": 64,
+    "rope_theta": 10000.0,
+    "rms_norm_eps": 1e-06,
+    "tie_word_embeddings": true,
+    "dropout": 0.0,
+    "attention_head_dim": null,
+    "attention_bias": false,
+    "qk_norm": false,
+    "rope_style": "interleaved"
+  },
+  "runtime": {
+    "device": "cuda:0",
+    "dtype": "float16",
+    "max_batch_size": 8,
+    "max_sequence_length": 64,
+    "cache_capacity_tokens": 512,
+    "attention_backend": "sdpa",
+    "cache_backend": "paged",
+    "kv_block_size": 8
+  },
+  "methodology": {
+    "warmup": 2,
+    "repeats": 20,
+    "sequential_and_continuous_share_model_weights": true,
+    "token_selection": "greedy_argmax",
+    "network_and_tokenizer_included": false
+  },
+  "benchmarks": {
+    "uniform": {
+      "workload": {
+        "requests": 8,
+        "prompt_lengths": [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        "output_lengths": [
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "output_tokens": 64
+      },
+      "correctness": {
+        "continuous_outputs_equal_sequential": true
+      },
+      "sequential": {
+        "e2e_p50_ms": 189.3754335178528,
+        "e2e_p95_ms": 193.16091702785343,
+        "request_throughput_p50": 42.24412771705061,
+        "token_throughput_p50": 337.9530217364049
+      },
+      "continuous": {
+        "e2e_p50_ms": 39.77407800266519,
+        "e2e_p95_ms": 42.72350901737809,
+        "request_throughput_p50": 201.13602632005532,
+        "token_throughput_p50": 1609.0882105604426
+      },
+      "speedup": {
+        "e2e": 4.761277772552341,
+        "request_throughput": 4.761277772552341,
+        "token_throughput": 4.761277772552341
+      },
+      "last_run": {
+        "engine_snapshot": {
+          "iterations": 8,
+          "submitted_requests": 8,
+          "waiting_requests": 0,
+          "running_requests": 0,
+          "finished_requests": 8,
+          "failed_requests": 0,
+          "total_output_tokens": 64,
+          "total_processed_requests": 64,
+          "max_iteration_batch_size": 8,
+          "mean_iteration_batch_size": 8.0
+        },
+        "iteration_batch_sizes": [
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "prefill_group_sizes": [
+          8
+        ],
+        "decode_group_sizes": [
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "final_cache_metrics": {
+          "backend": "paged",
+          "total_capacity_tokens": 512,
+          "allocated_capacity_tokens": 0,
+          "used_tokens": 0,
+          "free_capacity_tokens": 512,
+          "total_blocks": 64,
+          "allocated_blocks": 0,
+          "free_blocks": 64,
+          "utilization": 0.0,
+          "reservation_efficiency": 0.0,
+          "physical_bytes": 524288
+        }
+      }
+    },
+    "mixed": {
+      "workload": {
+        "requests": 8,
+        "prompt_lengths": [
+          8,
+          12,
+          16,
+          8,
+          12,
+          16,
+          20,
+          24
+        ],
+        "output_lengths": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          4,
+          5,
+          6
+        ],
+        "output_tokens": 45
+      },
+      "correctness": {
+        "continuous_outputs_equal_sequential": true
+      },
+      "sequential": {
+        "e2e_p50_ms": 133.45806300640106,
+        "e2e_p95_ms": 139.6289539989084,
+        "request_throughput_p50": 59.94392410458029,
+        "token_throughput_p50": 337.18457308826413
+      },
+      "continuous": {
+        "e2e_p50_ms": 100.9748030337505,
+        "e2e_p95_ms": 105.02943000756204,
+        "request_throughput_p50": 79.22768611220788,
+        "token_throughput_p50": 445.6557343811693
+      },
+      "speedup": {
+        "e2e": 1.3216966906268006,
+        "request_throughput": 1.3216966906268006,
+        "token_throughput": 1.3216966906268006
+      },
+      "last_run": {
+        "engine_snapshot": {
+          "iterations": 8,
+          "submitted_requests": 8,
+          "waiting_requests": 0,
+          "running_requests": 0,
+          "finished_requests": 8,
+          "failed_requests": 0,
+          "total_output_tokens": 45,
+          "total_processed_requests": 45,
+          "max_iteration_batch_size": 8,
+          "mean_iteration_batch_size": 5.625
+        },
+        "iteration_batch_sizes": [
+          8,
+          8,
+          8,
+          8,
+          6,
+          4,
+          2,
+          1
+        ],
+        "prefill_group_sizes": [
+          2,
+          2,
+          2,
+          1,
+          1
+        ],
+        "decode_group_sizes": [
+          2,
+          2,
+          2,
+          1,
+          1,
+          2,
+          2,
+          2,
+          1,
+          1,
+          2,
+          2,
+          2,
+          1,
+          1,
+          2,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "final_cache_metrics": {
+          "backend": "paged",
+          "total_capacity_tokens": 512,
+          "allocated_capacity_tokens": 0,
+          "used_tokens": 0,
+          "free_capacity_tokens": 512,
+          "total_blocks": 64,
+          "allocated_blocks": 0,
+          "free_blocks": 64,
+          "utilization": 0.0,
+          "reservation_efficiency": 0.0,
+          "physical_bytes": 524288
+        }
+      }
+    }
+  },
+  "interpretation": {
+    "batching_mode": "grouped_by_phase_and_cache_length",
+    "ragged_paged_attention": false,
+    "new_requests_can_join_each_iteration": true,
+    "finished_requests_release_kv_immediately": true,
+    "next_dependency": "CUDA Graph bucketed decode"
+  }
+}
