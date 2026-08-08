@@ -12,7 +12,7 @@
 | M3 Paged KV Cache | 工程已通过；待教学验收 | Fixed/Paged 对齐、Block 生命周期、OOM 回滚、容量/延迟 Artifact |
 | M4 Request Scheduler | 工程已通过；统一教学待后续 | FCFS、三重 Admission、终态释放与 RTX 5060 Artifact |
 | M5 Continuous Batching | Grouped 版本工程已通过；统一教学待后续 | 动态加入退出、混合 Phase、吞吐 A/B |
-| M6 CUDA Graph | 下一工程阶段 | 尚未开始 |
+| M6 CUDA Graph | 进行中 | Graph-safety 审计完成；Batch×Context Bucket 数据面待实现 |
 
 ## M3 最终结果
 
@@ -68,6 +68,9 @@ M3/M4/M5 的代码、测试、服务器实测与技术文档已经完成；按�
 4. 实际 Group 到 Bucket 的映射；
 5. Eager/Graph CPU launch 和 TPOT A/B。
 
+M6 审计确认仅按 Batch Capture 不足，Context length 同样影响 Attention shape；实施方案
+已调整为 Batch×Context Bucket，并保留 Paged KV prepare/replay/commit 事务。
+
 ## 证据入口
 
 - `docs/M3_PAGED_KV_OPTIMIZATION_REPORT.zh-CN.md`
@@ -83,5 +86,6 @@ M3/M4/M5 的代码、测试、服务器实测与技术文档已经完成；按�
 - `artifacts/m5_continuous_batching/continuous_batching_rtx5060_fp16_v1.json`
 - `tests/test_continuous_batching.py`
 - `scripts/run_continuous_batching_validation.py`
+- `docs/M6_CUDA_GRAPH_DESIGN_AUDIT.zh-CN.md`
 - `docs/ROADMAP.md`
 - `docs/LEARNING_PLAN.md`
