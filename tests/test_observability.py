@@ -83,6 +83,12 @@ class RequestTimelineMetricsTest(unittest.TestCase):
             gpu_memory_allocated_bytes=1024,
             gpu_memory_reserved_bytes=2048,
             current_batch_size=2,
+            prefix_cache_entries=4,
+            prefix_cache_cached_tokens=26,
+            prefix_cache_hits=10,
+            prefix_cache_misses=4,
+            prefix_cache_evictions=1,
+            prefix_cache_tail_bytes=4096,
         )
         rendered = metrics.render(manager, now_s=5.0)
         for name in (
@@ -96,6 +102,8 @@ class RequestTimelineMetricsTest(unittest.TestCase):
             "nanoinfer_gpu_memory_allocated_bytes 1024",
             "nanoinfer_kv_capacity_tokens 128",
             "nanoinfer_requests_rejected_total 3",
+            "nanoinfer_prefix_cache_hits_total 10",
+            "nanoinfer_prefix_cache_cached_tokens 26",
         ):
             self.assertIn(name, rendered)
 

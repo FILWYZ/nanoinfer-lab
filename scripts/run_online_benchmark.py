@@ -49,7 +49,7 @@ class NanoInferBackend:
 
     def diagnostics(self) -> dict[str, object]:
         observations = self.components.manager.metrics.snapshot()
-        return {
+        diagnostics = {
             "manager": asdict(self.components.manager.snapshot()),
             "batch_size": asdict(summarize(observations.batch_sizes)),
             "prefill_latency_s": asdict(
@@ -64,6 +64,10 @@ class NanoInferBackend:
             "input_tokens": observations.input_tokens,
             "output_tokens": observations.output_tokens,
         }
+        prefix_cache = self.components.runner.engine.prefix_cache
+        if prefix_cache is not None:
+            diagnostics["prefix_cache"] = asdict(prefix_cache.metrics())
+        return diagnostics
 
     async def generate(
         self,
@@ -254,6 +258,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-batch-size", type=int, default=16)
     parser.add_argument("--max-sequence-length", type=int, default=128)
     parser.add_argument("--prefill-chunk-size", type=int)
+    parser.add_argument("--prefix-cache-capacity-tokens", type=int, default=0)
     parser.add_argument("--prompt-repeat", type=int, default=1)
     parser.add_argument("--cache-capacity-tokens", type=int, default=4096)
     parser.add_argument("--graph-mode", default="auto")
@@ -321,6 +326,7 @@ def build_backend(args: argparse.Namespace):
             ),
             prefill_last_token_only=args.prefill_logits == "last",
             prefill_chunk_size=args.prefill_chunk_size,
+            prefix_cache_capacity_tokens=args.prefix_cache_capacity_tokens,
             greedy_argmax_in_graph=args.decode_output == "argmax",
             max_queue_size=max(128, args.requests_per_rate * 2),
             request_timeout_s=120.0,
@@ -427,6 +433,7 @@ async def execute(args: argparse.Namespace) -> dict[str, object]:
             "prompt_repeat": args.prompt_repeat,
             "prompt_token_ids": prompts,
             "prefill_chunk_size": args.prefill_chunk_size,
+            "prefix_cache_capacity_tokens": args.prefix_cache_capacity_tokens,
         },
         "backend": backend.name,
         "results": [result.to_dict() for result in results],

@@ -215,6 +215,9 @@ class NanoInferMetrics:
                 "nanoinfer_cuda_graph_captures_total": manager.graph_captures,
                 "nanoinfer_cuda_graph_replays_total": manager.graph_replays,
                 "nanoinfer_cuda_graph_fallbacks_total": manager.graph_fallback_calls,
+                "nanoinfer_prefix_cache_hits_total": manager.prefix_cache_hits,
+                "nanoinfer_prefix_cache_misses_total": manager.prefix_cache_misses,
+                "nanoinfer_prefix_cache_evictions_total": manager.prefix_cache_evictions,
             }
             gauges = {
                 "nanoinfer_requests_active": manager.active_requests,
@@ -229,6 +232,11 @@ class NanoInferMetrics:
                 "nanoinfer_token_throughput": (
                     len(self._token_timestamps) / self.throughput_window_s
                 ),
+                "nanoinfer_prefix_cache_entries": manager.prefix_cache_entries,
+                "nanoinfer_prefix_cache_cached_tokens": (
+                    manager.prefix_cache_cached_tokens
+                ),
+                "nanoinfer_prefix_cache_tail_bytes": manager.prefix_cache_tail_bytes,
             }
             lines: list[str] = []
             for name, value in counters.items():

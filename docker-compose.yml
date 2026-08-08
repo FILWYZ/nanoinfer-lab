@@ -29,6 +29,8 @@ services:
       - ${NANOINFER_CACHE_CAPACITY_TOKENS:-4096}
       - --max-num-tokens
       - ${NANOINFER_MAX_NUM_TOKENS:-4096}
+      - --prefix-cache-capacity-tokens
+      - ${NANOINFER_PREFIX_CACHE_CAPACITY_TOKENS:-512}
       - --max-queue-size
       - ${NANOINFER_MAX_QUEUE_SIZE:-128}
       - --request-timeout

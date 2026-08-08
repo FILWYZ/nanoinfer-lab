@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 import torch
 
 from .cuda_graph import CUDAGraphDecodeDispatcher
+from .paged_cache import ExactPrefixCache, PagedKVCacheStorage
 from .scheduler import FCFSScheduler, Request, RequestStatus, SchedulerDecision
 
 
@@ -88,6 +89,7 @@ class ContinuousBatchEngine:
         max_context_waste_ratio: float = 1.5,
         prefill_last_token_only: bool = True,
         prefill_chunk_size: int | None = None,
+        prefix_cache_capacity_tokens: int = 0,
         greedy_argmax_in_graph: bool = False,
         clock: Callable[[], float] = time.perf_counter,
     ) -> None:
@@ -107,6 +109,12 @@ class ContinuousBatchEngine:
             type(prefill_chunk_size) is not int or prefill_chunk_size <= 0
         ):
             raise ValueError("prefill_chunk_size must be a positive int or None")
+        if type(prefix_cache_capacity_tokens) is not int or prefix_cache_capacity_tokens < 0:
+            raise ValueError("prefix_cache_capacity_tokens must be a non-negative int")
+        if prefix_cache_capacity_tokens and not isinstance(
+            scheduler.executor.cache, PagedKVCacheStorage
+        ):
+            raise ValueError("prefix cache requires the paged KV backend")
         if type(greedy_argmax_in_graph) is not bool:
             raise TypeError("greedy_argmax_in_graph must be a bool")
         if decode_dispatcher is not None and (
@@ -123,6 +131,11 @@ class ContinuousBatchEngine:
         self.max_context_waste_ratio = float(max_context_waste_ratio)
         self.prefill_last_token_only = prefill_last_token_only
         self.prefill_chunk_size = prefill_chunk_size
+        self.prefix_cache = (
+            ExactPrefixCache(scheduler.executor.cache, prefix_cache_capacity_tokens)
+            if prefix_cache_capacity_tokens
+            else None
+        )
         self.greedy_argmax_in_graph = greedy_argmax_in_graph
         self._clock = clock
         self._states: dict[str, EngineRequestState] = {}
@@ -237,6 +250,37 @@ class ContinuousBatchEngine:
 
         prefill_groups_by_shape: dict[tuple[int, int], list[str]] = defaultdict(list)
         for request_id, start, chunk_length in prefill_candidates:
+            if start == 0 and self.prefix_cache is not None:
+                request = self.scheduler.get_request(request_id)
+                if request.slot_id is None:
+                    raise RuntimeError("RUNNING request has no cache slot")
+                group_started_at = float(self._clock())
+                try:
+                    entry = self.prefix_cache.restore(
+                        request.prompt_token_ids,
+                        request.slot_id,
+                    )
+                except Exception as error:  # noqa: BLE001
+                    self._fail_group((request_id,), "prefix restore", error, failed)
+                    continue
+                if entry is not None:
+                    self._states[request_id].prefilled = True
+                    self._record_output(request_id, entry.next_token_id, finished)
+                    duration = float(self._clock()) - group_started_at
+                    prefill_groups.append(
+                        ExecutionGroup(
+                            phase="prefix_cache",
+                            request_ids=(request_id,),
+                            input_token_count=request.prompt_token_count,
+                            cache_length_before=0,
+                            duration_s=duration,
+                            cache_lengths_before=(0,),
+                        )
+                    )
+                    input_tokens += request.prompt_token_count
+                    processed_requests += 1
+                    output_tokens += 1
+                    continue
             prefill_groups_by_shape[(start, chunk_length)].append(request_id)
 
         for (start, chunk_length), request_ids in prefill_groups_by_shape.items():
@@ -403,6 +447,15 @@ class ContinuousBatchEngine:
         for batch_index, request_id in enumerate(request_ids):
             state = self._states[request_id]
             state.prefilled = True
+            request = requests[batch_index]
+            if self.prefix_cache is not None:
+                if request.slot_id is None:
+                    raise RuntimeError("RUNNING request has no cache slot")
+                self.prefix_cache.insert(
+                    request.prompt_token_ids,
+                    request.slot_id,
+                    int(next_tokens[batch_index].item()),
+                )
             self._record_output(
                 request_id,
                 int(next_tokens[batch_index].item()),

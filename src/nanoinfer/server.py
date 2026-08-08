@@ -53,6 +53,7 @@ def build_hf_server(
     decode_grouping: str = "context_bucket",
     prefill_last_token_only: bool = True,
     prefill_chunk_size: int | None = None,
+    prefix_cache_capacity_tokens: int = 512,
     greedy_argmax_in_graph: bool = False,
     max_queue_size: int = 128,
     request_timeout_s: float | None = 60.0,
@@ -116,6 +117,7 @@ def build_hf_server(
         decode_grouping=decode_grouping,
         prefill_last_token_only=prefill_last_token_only,
         prefill_chunk_size=prefill_chunk_size,
+        prefix_cache_capacity_tokens=prefix_cache_capacity_tokens,
         greedy_argmax_in_graph=greedy_argmax_in_graph,
     )
     runner = ModelRunner(engine)

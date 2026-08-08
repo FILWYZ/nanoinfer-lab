@@ -107,6 +107,12 @@ class RequestManagerSnapshot:
     gpu_memory_allocated_bytes: int
     gpu_memory_reserved_bytes: int
     current_batch_size: int
+    prefix_cache_entries: int
+    prefix_cache_cached_tokens: int
+    prefix_cache_hits: int
+    prefix_cache_misses: int
+    prefix_cache_evictions: int
+    prefix_cache_tail_bytes: int
 
 
 @dataclass(frozen=True)
@@ -122,6 +128,12 @@ class RunnerMetrics:
     gpu_memory_allocated_bytes: int
     gpu_memory_reserved_bytes: int
     current_batch_size: int
+    prefix_cache_entries: int
+    prefix_cache_cached_tokens: int
+    prefix_cache_hits: int
+    prefix_cache_misses: int
+    prefix_cache_evictions: int
+    prefix_cache_tail_bytes: int
 
 
 class ModelRunner:
@@ -211,6 +223,11 @@ class ModelRunner:
             cache = self.engine.executor.cache.metrics()
             dispatcher = self.engine.decode_dispatcher
             graph = dispatcher.metrics() if dispatcher is not None else None
+            prefix = (
+                self.engine.prefix_cache.metrics()
+                if self.engine.prefix_cache is not None
+                else None
+            )
             parameter = next(self.engine.executor.model.parameters())
             if parameter.device.type == "cuda":
                 allocated = torch.cuda.memory_allocated(parameter.device)
@@ -230,7 +247,22 @@ class ModelRunner:
                 gpu_memory_allocated_bytes=allocated,
                 gpu_memory_reserved_bytes=reserved,
                 current_batch_size=self._last_batch_size,
+                prefix_cache_entries=prefix.entries if prefix is not None else 0,
+                prefix_cache_cached_tokens=(
+                    prefix.cached_tokens if prefix is not None else 0
+                ),
+                prefix_cache_hits=prefix.hits if prefix is not None else 0,
+                prefix_cache_misses=prefix.misses if prefix is not None else 0,
+                prefix_cache_evictions=prefix.evictions if prefix is not None else 0,
+                prefix_cache_tail_bytes=(
+                    prefix.tail_physical_bytes if prefix is not None else 0
+                ),
             )
+
+    def clear_prefix_cache(self) -> None:
+        with self._lock:
+            if self.engine.prefix_cache is not None:
+                self.engine.prefix_cache.clear()
 
 
 class RequestHandle:
@@ -342,6 +374,7 @@ class AsyncRequestManager:
                 self._wake.set()
                 await worker
         self._worker = None
+        await asyncio.to_thread(self.runner.clear_prefix_cache)
 
     async def submit(
         self,
@@ -429,6 +462,12 @@ class AsyncRequestManager:
             gpu_memory_allocated_bytes=runtime.gpu_memory_allocated_bytes,
             gpu_memory_reserved_bytes=runtime.gpu_memory_reserved_bytes,
             current_batch_size=runtime.current_batch_size,
+            prefix_cache_entries=runtime.prefix_cache_entries,
+            prefix_cache_cached_tokens=runtime.prefix_cache_cached_tokens,
+            prefix_cache_hits=runtime.prefix_cache_hits,
+            prefix_cache_misses=runtime.prefix_cache_misses,
+            prefix_cache_evictions=runtime.prefix_cache_evictions,
+            prefix_cache_tail_bytes=runtime.prefix_cache_tail_bytes,
         )
 
     def render_metrics(self) -> str:

@@ -72,6 +72,7 @@ CPU/CUDA 分层 CI 与可重复配置，下一阶段为 Profile 指向的 Ragged
 - iteration 级 Continuous Batch、动态加入/退出、混合 Prefill/Decode 和即时 KV 回收；
 - 可配置 Chunked Prefill 与非空 KV prompt append（短上下文 A/B 负收益，默认关闭）；
 - Paged KV prepare/replay/commit 外部写事务与静态 Tensor BlockTable；
+- Exact Prefix KV LRU：完整 block 引用计数共享、partial tail 私有恢复、关停释放；
 - B1/B2/B4/B8/B16 × Context Bucket CUDA Graph Dispatcher；
 - 基于逐行 position/BlockTable 的 Ragged Paged Decode 与异长 KV 原子事务；
 - Continuous Engine 可选 Graph Decode、lazy capture、安全 fallback 和 Graph 指标；
@@ -82,6 +83,7 @@ CPU/CUDA 分层 CI 与可重复配置，下一阶段为 Profile 指向的 Ragged
 - Prometheus scrape 配置与 Grafana 9 面板 provisioning；
 - 1/5/10/20 req/s open-loop benchmark、逐请求 trace 与自动对比报告；
 - Exact/Ragged 公平 A/B：20 req/s 下 Decode group `-56.6%`、Token throughput `+56.2%`；
+- 重复 prompt Prefix Cache A/B：TTFT P95 `-70.5%`、E2E P95 `-58.7%`；
 - EOS、PAD、最大新 token、finish reason 与异常回收。
 - Greedy、Temperature、Top-K、Top-P、Repetition Penalty、多 EOS、Stop token
   sequence 与可复现随机种子。

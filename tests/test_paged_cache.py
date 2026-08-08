@@ -10,7 +10,12 @@ from nanoinfer.cache import KVCacheStorage
 from nanoinfer.config import ModelConfig, RuntimeConfig
 from nanoinfer.executor import ReferenceExecutor
 from nanoinfer.model import NanoInferModel
-from nanoinfer.paged_cache import BlockAllocator, BlockTable, PagedKVCacheStorage
+from nanoinfer.paged_cache import (
+    BlockAllocator,
+    BlockTable,
+    ExactPrefixCache,
+    PagedKVCacheStorage,
+)
 
 
 def model_config() -> ModelConfig:
@@ -44,6 +49,18 @@ def runtime_config(
 
 
 class BlockManagementTest(unittest.TestCase):
+    def test_allocator_reference_counts_shared_blocks(self) -> None:
+        allocator = BlockAllocator(2)
+        blocks = allocator.allocate(1)
+        allocator.retain(blocks)
+        self.assertEqual(allocator.refcount(blocks[0]), 2)
+        allocator.free(blocks)
+        self.assertEqual(allocator.refcount(blocks[0]), 1)
+        self.assertEqual(allocator.allocated_blocks, 1)
+        allocator.free(blocks)
+        self.assertEqual(allocator.allocated_blocks, 0)
+        self.assertEqual(allocator.free_blocks, 2)
+
     def test_allocator_is_atomic_and_deterministically_reuses_blocks(self) -> None:
         allocator = BlockAllocator(3)
         first = allocator.allocate(2)
@@ -170,6 +187,60 @@ class PagedKVCacheTest(unittest.TestCase):
 
 
 class PagedExecutionTest(unittest.TestCase):
+    def test_exact_prefix_cache_restores_private_tail_and_next_token(self) -> None:
+        torch.manual_seed(9)
+        executor = ReferenceExecutor(
+            NanoInferModel(model_config()).eval(), runtime_config("paged")
+        )
+        cache = ExactPrefixCache(executor.cache, capacity_tokens=8)
+        prompt = torch.tensor([[1, 2, 3, 4, 5, 6]])
+        source_slot = executor.lease_slots(1)
+        source = executor.prefill(prompt, source_slot, last_token_only=True)
+        next_token = int(source.last_logits.argmax(dim=-1).item())
+        expected_kv = [
+            tuple(tensor.clone() for tensor in executor.cache.read_layer(layer, source_slot))
+            for layer in range(executor.model.config.num_hidden_layers)
+        ]
+        self.assertTrue(cache.insert(tuple(prompt[0].tolist()), source_slot[0], next_token))
+        executor.release_slots(source_slot)
+
+        restored_slot = executor.lease_slots(1)
+        entry = cache.restore(tuple(prompt[0].tolist()), restored_slot[0])
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.next_token_id, next_token)
+        self.assertEqual(executor.cache.snapshot(restored_slot).lengths, (6,))
+        for layer, expected in enumerate(expected_kv):
+            actual = executor.cache.read_layer(layer, restored_slot)
+            torch.testing.assert_close(actual[0], expected[0])
+            torch.testing.assert_close(actual[1], expected[1])
+        executor.release_slots(restored_slot)
+        cache.clear()
+        self.assertEqual(executor.cache.metrics().allocated_blocks, 0)
+
+    def test_exact_prefix_cache_shares_full_blocks_until_lru_eviction(self) -> None:
+        executor = ReferenceExecutor(
+            NanoInferModel(model_config()).eval(), runtime_config("paged")
+        )
+        cache = ExactPrefixCache(executor.cache, capacity_tokens=4)
+        prompt = torch.tensor([[1, 2, 3, 4]])
+        source_slot = executor.lease_slots(1)
+        output = executor.prefill(prompt, source_slot, last_token_only=True)
+        token = int(output.last_logits.argmax(dim=-1).item())
+        block_id = executor.cache.request_state(source_slot[0]).block_table.block_ids[0]
+        cache.insert(tuple(prompt[0].tolist()), source_slot[0], token)
+        self.assertEqual(executor.cache.allocator.refcount(block_id), 2)
+        executor.release_slots(source_slot)
+        self.assertEqual(executor.cache.allocator.refcount(block_id), 1)
+        restored = executor.lease_slots(1)
+        cache.restore(tuple(prompt[0].tolist()), restored[0])
+        self.assertEqual(
+            executor.cache.request_state(restored[0]).block_table.block_ids[0],
+            block_id,
+        )
+        executor.release_slots(restored)
+        cache.clear()
+        self.assertEqual(executor.cache.metrics().allocated_blocks, 0)
+
     def test_last_token_only_prefill_matches_full_logits_tail(self) -> None:
         torch.manual_seed(10)
         model = NanoInferModel(model_config()).eval()

@@ -53,8 +53,11 @@ from .online_benchmark import (
 from .paged_cache import (
     BlockAllocator,
     BlockTable,
+    ExactPrefixCache,
     KVBlockPool,
     PagedKVCacheStorage,
+    PrefixCacheEntry,
+    PrefixCacheMetrics,
     RequestKVState,
 )
 from .scheduler import (
@@ -107,6 +110,7 @@ __all__ = [
     "DistributionSummary",
     "EngineRequestState",
     "EngineSnapshot",
+    "ExactPrefixCache",
     "ExecutionGroup",
     "FCFSScheduler",
     "FinishReason",
@@ -131,6 +135,8 @@ __all__ = [
     "ObservabilitySnapshot",
     "OnlineBenchmarkResult",
     "PagedKVCacheStorage",
+    "PrefixCacheEntry",
+    "PrefixCacheMetrics",
     "ReferenceExecutor",
     "Request",
     "RequestCancelledError",

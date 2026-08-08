@@ -32,7 +32,7 @@ M12.1 Profile 驱动的 Ragged Paged Decode 已通过两轮 RTX 5060 A/B，当�
 | M9 | Observability | Prometheus 覆盖请求、延迟、吞吐、Batch、KV、GPU；Grafana Dashboard；指标一致性测试 | 工程已通过；统一教学待后续 |
 | M10 | Online Benchmark | 1/5/10/20 req/s；TTFT/TPOT/E2E P50/P95/P99；NanoInfer/PyTorch/vLLM 同负载报告 | 工程已通过；统一教学待后续 |
 | M11 | 部署工程 | Docker/Compose 一键启动 NanoInfer、Prometheus、Grafana；CPU/CUDA 分层 CI | 实现/静态契约通过；live Compose 待 Docker 宿主机 |
-| M12 | 高级 Runtime/CUDA | Prefix Cache、Chunked Prefill、INT8/INT4、融合 Sampling、FP8 KV、Memory Pool；按 Profile 决策 | Ragged Decode/Prefill 显存优化通过；Adaptive merge、Graph Argmax、短上下文 Chunking 已实测拒绝 |
+| M12 | 高级 Runtime/CUDA | Prefix Cache、Chunked Prefill、INT8/INT4、融合 Sampling、FP8 KV、Memory Pool；按 Profile 决策 | Ragged Decode、Prefill 显存、Exact Prefix Cache 通过；另三项负实验已留档 |
 | M13 | GPU 编程与框架对照 | Triton/CUTLASS/CuTe 基准；对照 vLLM/SGLang/TRT-LLM；至少一个小型 upstream PR | 未开始 |
 
 ## 为什么调整了原顺序

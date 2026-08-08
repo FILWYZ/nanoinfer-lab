@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
@@ -69,6 +70,7 @@ class BlockAllocator:
         self.num_blocks = num_blocks
         self._free = list(range(num_blocks))
         self._allocated: set[int] = set()
+        self._refcounts: dict[int, int] = {}
 
     @property
     def free_blocks(self) -> int:
@@ -89,7 +91,23 @@ class BlockAllocator:
         selected = tuple(self._free[:count])
         del self._free[:count]
         self._allocated.update(selected)
+        self._refcounts.update({block_id: 1 for block_id in selected})
         return selected
+
+    def retain(self, block_ids: Sequence[int]) -> None:
+        normalized = tuple(block_ids)
+        if len(set(normalized)) != len(normalized):
+            raise ValueError("block_ids must be unique")
+        for block_id in normalized:
+            if block_id not in self._allocated:
+                raise RuntimeError(f"block {block_id} is not allocated")
+        for block_id in normalized:
+            self._refcounts[block_id] += 1
+
+    def refcount(self, block_id: int) -> int:
+        if block_id not in self._allocated:
+            raise RuntimeError(f"block {block_id} is not allocated")
+        return self._refcounts[block_id]
 
     def free(self, block_ids: Sequence[int]) -> None:
         normalized = tuple(block_ids)
@@ -100,8 +118,14 @@ class BlockAllocator:
                 raise IndexError(f"block id out of range: {block_id}")
             if block_id not in self._allocated:
                 raise RuntimeError(f"block {block_id} is not allocated")
-        self._allocated.difference_update(normalized)
-        self._free.extend(normalized)
+        released: list[int] = []
+        for block_id in normalized:
+            self._refcounts[block_id] -= 1
+            if self._refcounts[block_id] == 0:
+                del self._refcounts[block_id]
+                self._allocated.remove(block_id)
+                released.append(block_id)
+        self._free.extend(released)
         self._free.sort()
 
 
@@ -858,3 +882,166 @@ class PagedKVCacheStorage(KVCacheBackend):
             if request_id not in self._states:
                 raise RuntimeError(f"cache request state {request_id} is not leased")
         return normalized
+
+
+@dataclass(frozen=True)
+class PrefixCacheEntry:
+    prompt_token_ids: tuple[int, ...]
+    next_token_id: int
+    full_block_ids: tuple[int, ...]
+    tail_keys: torch.Tensor | None
+    tail_values: torch.Tensor | None
+
+    @property
+    def token_count(self) -> int:
+        return len(self.prompt_token_ids)
+
+    @property
+    def physical_bytes(self) -> int:
+        return sum(
+            tensor.numel() * tensor.element_size()
+            for tensor in (self.tail_keys, self.tail_values)
+            if tensor is not None
+        )
+
+
+@dataclass(frozen=True)
+class PrefixCacheMetrics:
+    entries: int
+    cached_tokens: int
+    hits: int
+    misses: int
+    evictions: int
+    tail_physical_bytes: int
+
+
+class ExactPrefixCache:
+    """Capacity-bounded exact prompt KV cache with block-safe restoration."""
+
+    def __init__(self, cache: PagedKVCacheStorage, capacity_tokens: int) -> None:
+        if not isinstance(cache, PagedKVCacheStorage):
+            raise TypeError("ExactPrefixCache requires PagedKVCacheStorage")
+        if type(capacity_tokens) is not int or capacity_tokens <= 0:
+            raise ValueError("capacity_tokens must be a positive int")
+        self.cache = cache
+        self.capacity_tokens = capacity_tokens
+        self._entries: OrderedDict[tuple[int, ...], PrefixCacheEntry] = OrderedDict()
+        self._cached_tokens = 0
+        self._hits = 0
+        self._misses = 0
+        self._evictions = 0
+
+    def restore(
+        self,
+        prompt_token_ids: Sequence[int],
+        slot_id: int,
+    ) -> PrefixCacheEntry | None:
+        key = tuple(prompt_token_ids)
+        entry = self._entries.get(key)
+        if entry is None:
+            self._misses += 1
+            return None
+        state = self.cache.request_state(slot_id)
+        if state.length != 0 or state.block_table.block_ids or state.pending is not None:
+            raise RuntimeError("prefix restore requires an empty leased cache state")
+
+        retained = False
+        tail_blocks: tuple[int, ...] = ()
+        try:
+            if entry.full_block_ids:
+                self.cache.allocator.retain(entry.full_block_ids)
+                retained = True
+            if entry.tail_keys is not None:
+                tail_blocks = self.cache.allocator.allocate(1)
+            state.block_table.extend((*entry.full_block_ids, *tail_blocks))
+            if tail_blocks:
+                tail_block = tail_blocks[0]
+                tail_length = entry.tail_keys.shape[2]
+                self.cache.pool.keys[:, tail_block, :, :tail_length, :].copy_(
+                    entry.tail_keys
+                )
+                self.cache.pool.values[:, tail_block, :, :tail_length, :].copy_(
+                    entry.tail_values
+                )
+            state.length = entry.token_count
+        except Exception:
+            state.block_table.truncate(0)
+            if tail_blocks:
+                self.cache.allocator.free(tail_blocks)
+            if retained:
+                self.cache.allocator.free(entry.full_block_ids)
+            raise
+        self._entries.move_to_end(key)
+        self._hits += 1
+        return entry
+
+    def insert(
+        self,
+        prompt_token_ids: Sequence[int],
+        slot_id: int,
+        next_token_id: int,
+    ) -> bool:
+        key = tuple(prompt_token_ids)
+        if not key or len(key) > self.capacity_tokens:
+            return False
+        state = self.cache.request_state(slot_id)
+        if state.length != len(key) or state.pending is not None:
+            raise RuntimeError("prefix insertion requires committed prompt KV")
+        full_count, tail_length = divmod(len(key), self.cache.block_size)
+        full_block_ids = tuple(state.block_table.block_ids[:full_count])
+        tail_keys = None
+        tail_values = None
+        if tail_length:
+            tail_block = state.block_table.block_ids[full_count]
+            tail_keys = self.cache.pool.keys[
+                :, tail_block, :, :tail_length, :
+            ].clone()
+            tail_values = self.cache.pool.values[
+                :, tail_block, :, :tail_length, :
+            ].clone()
+        if full_block_ids:
+            self.cache.allocator.retain(full_block_ids)
+        entry = PrefixCacheEntry(
+            prompt_token_ids=key,
+            next_token_id=next_token_id,
+            full_block_ids=full_block_ids,
+            tail_keys=tail_keys,
+            tail_values=tail_values,
+        )
+        previous = self._entries.pop(key, None)
+        if previous is not None:
+            self._release_entry(previous)
+            self._cached_tokens -= previous.token_count
+        self._entries[key] = entry
+        self._cached_tokens += entry.token_count
+        self._evict_to_capacity()
+        return key in self._entries
+
+    def clear(self) -> None:
+        for entry in self._entries.values():
+            self._release_entry(entry)
+        self._entries.clear()
+        self._cached_tokens = 0
+
+    def metrics(self) -> PrefixCacheMetrics:
+        return PrefixCacheMetrics(
+            entries=len(self._entries),
+            cached_tokens=self._cached_tokens,
+            hits=self._hits,
+            misses=self._misses,
+            evictions=self._evictions,
+            tail_physical_bytes=sum(
+                entry.physical_bytes for entry in self._entries.values()
+            ),
+        )
+
+    def _evict_to_capacity(self) -> None:
+        while self._cached_tokens > self.capacity_tokens:
+            _, entry = self._entries.popitem(last=False)
+            self._release_entry(entry)
+            self._cached_tokens -= entry.token_count
+            self._evictions += 1
+
+    def _release_entry(self, entry: PrefixCacheEntry) -> None:
+        if entry.full_block_ids:
+            self.cache.allocator.free(entry.full_block_ids)

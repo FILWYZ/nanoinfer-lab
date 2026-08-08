@@ -10,6 +10,7 @@ from nanoinfer.continuous_batching import ContinuousBatchEngine
 from nanoinfer.cuda_graph import CUDAGraphDecodeDispatcher
 from nanoinfer.executor import ReferenceExecutor
 from nanoinfer.model import NanoInferModel
+from nanoinfer.paged_cache import ExactPrefixCache
 from nanoinfer.scheduler import FCFSScheduler, RequestStatus, SchedulerConfig
 
 
@@ -56,6 +57,23 @@ def build_engine(
 
 
 class ContinuousBatchingTest(unittest.TestCase):
+    def test_exact_prefix_cache_skips_repeated_prompt_prefill(self) -> None:
+        engine = build_engine(max_batch_size=1)
+        engine.prefix_cache = ExactPrefixCache(engine.executor.cache, capacity_tokens=8)
+        prompt = (1, 2, 3, 4)
+        engine.submit("first", prompt, max_new_tokens=1)
+        first = engine.step()
+        first_tokens = tuple(engine.request_state("first").generated_token_ids)
+        self.assertEqual(first.prefill_groups[0].phase, "prefill")
+        engine.submit("second", prompt, max_new_tokens=1)
+        second = engine.step()
+        self.assertEqual(second.prefill_groups[0].phase, "prefix_cache")
+        self.assertEqual(
+            tuple(engine.request_state("second").generated_token_ids), first_tokens
+        )
+        metrics = engine.prefix_cache.metrics()
+        self.assertEqual((metrics.hits, metrics.misses), (1, 1))
+
     def test_chunked_prefill_advances_cache_without_emitting_early_token(self) -> None:
         engine = build_engine(max_batch_size=1, prefill_chunk_size=2)
         engine.submit("chunked", (1, 2, 3, 4, 5), max_new_tokens=1)
