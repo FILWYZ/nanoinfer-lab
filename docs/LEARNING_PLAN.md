@@ -21,8 +21,8 @@
 用户已明确要求先完成后续主体优化，再统一进行讲解、检测、纠错和面试模板。因此当前
 不穿插个人检测，但每个工程模块仍同步技术报告、证据和未来教学问题，避免后续无法复盘。
 
-当前工程进度：M3 Paged KV、M4 Request Scheduler、M5 Grouped Continuous Batching
-与 M6 CUDA Graph 已通过，下一阶段为 M7 OpenAI Serving。
+当前工程进度：M3 Paged KV、M4 Request Scheduler、M5 Grouped Continuous Batching、
+M6 CUDA Graph 与 M7 OpenAI Serving 已通过，下一阶段为 M8 生产级请求管理。
 
 ## 待统一教学模块：Paged KV Cache
 

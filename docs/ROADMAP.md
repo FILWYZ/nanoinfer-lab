@@ -10,8 +10,8 @@
 `M0` 已完成：严格 MiniMind 权重加载、Full-Prefix、Prefill、单 token Decode、固定
 Slot KV Cache、Greedy Generation、FP16 CUDA 融合算子和 RTX 5060 性能证据。
 
-当前工程检查点：`M1/M2/M3/M4/M5/M6` 已通过，下一工程阶段是
-`M7 OpenAI Serving`。按当前约定先连续完成主体优化，再统一进行模块教学、检测、
+当前工程检查点：`M1/M2/M3/M4/M5/M6/M7` 已通过，下一工程阶段是
+`M8 生产级请求管理`。按当前约定先连续完成主体优化，再统一进行模块教学、检测、
 纠错和面试模板。
 
 ## 主线里程碑
@@ -24,8 +24,8 @@ Slot KV Cache、Greedy Generation、FP16 CUDA 融合算子和 RTX 5060 性能证
 | M4 | Request Scheduler | WAITING/RUNNING/终态；FCFS、Token Budget、Batch/Token/KV 三重容量约束和资源释放 | 工程已通过；统一教学待后续 |
 | M5 | Continuous Batching | mixed length、动态加入/退出、Prefill/Decode 混合、完成即回收；吞吐与排队基准 | Grouped 版本工程已通过；统一教学待后续 |
 | M6 | CUDA Graph | B1/B2/B4/B8/B16 × Context Bucket；Dispatcher；Eager/Graph 的 Launch、TPOT/Mixed E2E A/B | 工程已通过；统一教学待后续 |
-| M7 | OpenAI Serving | `/v1/chat/completions`、`/v1/completions`、`/v1/models`、health、metrics、SSE；Runner/API 解耦 | 进行中 |
-| M8 | 生产级请求管理 | Cancellation、Timeout、Admission、Backpressure、Queue Limit、OOM、断连、优雅退出和异常回收 | 未开始 |
+| M7 | OpenAI Serving | `/v1/chat/completions`、`/v1/completions`、`/v1/models`、health、metrics、SSE；Runner/API 解耦 | 工程已通过；统一教学待后续 |
+| M8 | 生产级请求管理 | Cancellation、Timeout、Admission、Backpressure、Queue Limit、OOM、断连、优雅退出和异常回收 | 进行中 |
 | M9 | Observability | Prometheus 覆盖请求、延迟、吞吐、Batch、KV、GPU；Grafana Dashboard；指标一致性测试 | 未开始 |
 | M10 | Online Benchmark | 1/5/10/20 req/s；TTFT/TPOT/E2E P50/P95/P99；NanoInfer/PyTorch/vLLM 同负载报告 | 未开始 |
 | M11 | 部署工程 | Docker/Compose 一键启动 NanoInfer、Prometheus、Grafana；CPU/CUDA 分层 CI | 未开始 |

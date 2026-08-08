@@ -11,6 +11,7 @@ dependencies = ["torch"]
 
 [project.optional-dependencies]
 hf = ["safetensors>=0.4", "transformers>=4.51"]
+serve = ["fastapi>=0.115", "httpx>=0.28", "uvicorn>=0.34"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}

@@ -25,6 +25,7 @@ with the commands in [VALIDATION.md](../docs/VALIDATION.md).
 | `m4_scheduler/scheduler_rtx5060_fp16_v1.json` | FCFS、Token/KV Admission、故障释放和调度开销证据 |
 | `m5_continuous_batching/continuous_batching_rtx5060_fp16_v1.json` | Uniform/Mixed Sequential vs Continuous 公平 A/B |
 | `m6_cuda_graph/cuda_graph_rtx5060_fp16_v4.json` | B1/B2/B4/B8/B16 Eager/Static/Graph、显存、正确性与 Mixed E2E |
+| `m7_serving/qwen25_openai_serving_rtx5060_v1.json` | 真实 Qwen2.5 BF16 OpenAI API、Chat、SSE、KV/Graph Metrics |
 
 Asset hashes, environment and interpretation for the four real-model reports are
 documented in [HF_QWEN_VALIDATION.md](../docs/HF_QWEN_VALIDATION.md).
@@ -34,6 +35,9 @@ Scheduler 指标与限制见
 [M4_REQUEST_SCHEDULER_OPTIMIZATION_REPORT.zh-CN.md](../docs/M4_REQUEST_SCHEDULER_OPTIMIZATION_REPORT.zh-CN.md)。
 Continuous Batching 的吞吐证据与边界见
 [M5_CONTINUOUS_BATCHING_OPTIMIZATION_REPORT.zh-CN.md](../docs/M5_CONTINUOUS_BATCHING_OPTIMIZATION_REPORT.zh-CN.md)。
+CUDA Graph 与 OpenAI Serving 的证据和边界分别见
+[M6_CUDA_GRAPH_OPTIMIZATION_REPORT.zh-CN.md](../docs/M6_CUDA_GRAPH_OPTIMIZATION_REPORT.zh-CN.md)
+和 [M7_OPENAI_SERVING_OPTIMIZATION_REPORT.zh-CN.md](../docs/M7_OPENAI_SERVING_OPTIMIZATION_REPORT.zh-CN.md)。
 
 ## Interpretation rules
 

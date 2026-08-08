@@ -13,7 +13,8 @@
 | M4 Request Scheduler | 工程已通过；统一教学待后续 | FCFS、三重 Admission、终态释放与 RTX 5060 Artifact |
 | M5 Continuous Batching | Grouped 版本工程已通过；统一教学待后续 | 动态加入退出、混合 Phase、吞吐 A/B |
 | M6 CUDA Graph | 工程已通过；统一教学待后续 | Batch×Context Bucket、事务 Paged KV、Dispatcher、Continuous Engine 接入与 RTX 5060 A/B |
-| M7 OpenAI Serving | 进行中 | Engine/Serving 解耦、Async Request Manager、OpenAI API 与 SSE 待实现 |
+| M7 OpenAI Serving | 工程已通过；统一教学待后续 | Async Request Manager、ModelRunner、OpenAI completions/chat/models、SSE、health/metrics、真实 Qwen uvicorn |
+| M8 生产级请求管理 | 进行中 | Cancellation、Timeout、Queue Limit、Backpressure、断连清理、优雅退出与故障回收待实现 |
 
 ## M3 最终结果
 
@@ -46,7 +47,7 @@ token 的实测：
 
 ## 工程状态与学习状态
 
-M3/M4/M5/M6 的代码、测试、服务器实测与技术文档已经完成；按当前约定先连续推进主体优化，
+M3/M4/M5/M6/M7 的代码、测试、服务器实测与技术文档已经完成；按当前约定先连续推进主体优化，
 个人掌握状态均未检测，因此只标记“工程已通过”，不标记“已掌握”。
 
 ## M5 最终结果
@@ -71,14 +72,14 @@ M3/M4/M5/M6 的代码、测试、服务器实测与技术文档已经完成；�
 
 ## 下一步
 
-下一工程阶段为 M7 OpenAI-compatible Serving：
+下一工程阶段为 M8 生产级请求管理：
 
-1. Serving 与 ModelRunner/Engine 解耦；
-2. Async Request Manager；
-3. OpenAI completions/chat/models API；
-4. SSE Streaming；
-5. health 和基础 metrics；
-6. 为 M8 请求取消、超时和断连清理预留生命周期接口。
+1. Cancellation 与 Timeout；
+2. Queue Limit、Admission Control 与 Backpressure；
+3. Client disconnect cleanup；
+4. OOM/failure 自动释放 Request/KV；
+5. Graceful shutdown；
+6. 并发与故障注入门禁。
 
 ## 证据入口
 
@@ -100,5 +101,11 @@ M3/M4/M5/M6 的代码、测试、服务器实测与技术文档已经完成；�
 - `artifacts/m6_cuda_graph/cuda_graph_rtx5060_fp16_v4.json`
 - `tests/test_cuda_graph.py`
 - `scripts/run_cuda_graph_validation.py`
+- `docs/M7_OPENAI_SERVING_OPTIMIZATION_REPORT.zh-CN.md`
+- `artifacts/m7_serving/qwen25_openai_serving_rtx5060_v1.json`
+- `src/nanoinfer/serving.py`
+- `src/nanoinfer/api.py`
+- `src/nanoinfer/server.py`
+- `tests/test_serving.py`
 - `docs/ROADMAP.md`
 - `docs/LEARNING_PLAN.md`

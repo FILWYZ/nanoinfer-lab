@@ -1,0 +1,80 @@
+{
+  "passed": true,
+  "transport": "FastAPI TestClient ASGI; real uvicorn loopback validated separately",
+  "model_path": "/home/asus/CUDA/CUDA1/cuda-llm-kernels/models/Qwen2.5-0.5B",
+  "model_id": "qwen2.5-0.5b-nanoinfer",
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "graph_mode": "auto",
+  "startup_s": 4.8404114180011675,
+  "endpoints": {
+    "health": {
+      "status": 200,
+      "body": {
+        "status": "ok"
+      }
+    },
+    "models": {
+      "status": 200,
+      "body": {
+        "object": "list",
+        "data": [
+          {
+            "id": "qwen2.5-0.5b-nanoinfer",
+            "object": "model",
+            "created": 0,
+            "owned_by": "nanoinfer"
+          }
+        ]
+      }
+    },
+    "completion": {
+      "status": 200,
+      "latency_s": 0.49617586500244215,
+      "finish_reason": "length",
+      "usage": {
+        "prompt_tokens": 6,
+        "completion_tokens": 4,
+        "total_tokens": 10
+      },
+      "text": " KV Cache，即"
+    },
+    "chat_completion": {
+      "status": 200,
+      "latency_s": 0.13425916898995638,
+      "finish_reason": "length",
+      "usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 4,
+        "total_tokens": 24
+      },
+      "role": "assistant",
+      "text": "你好 Cavs\n Cavs"
+    },
+    "sse": {
+      "status": 200,
+      "latency_s": 0.034840295964386314,
+      "chunks": 4,
+      "done": true
+    },
+    "metrics": {
+      "status": 200,
+      "values": {
+        "nanoinfer_requests_submitted_total": 3.0,
+        "nanoinfer_requests_completed_total": 3.0,
+        "nanoinfer_requests_failed_total": 0.0,
+        "nanoinfer_requests_active": 0.0,
+        "nanoinfer_tokens_emitted_total": 11.0,
+        "nanoinfer_worker_iterations_total": 11.0,
+        "nanoinfer_waiting_requests": 0.0,
+        "nanoinfer_running_requests": 0.0,
+        "nanoinfer_kv_used_tokens": 0.0,
+        "nanoinfer_kv_capacity_tokens": 256.0,
+        "nanoinfer_kv_utilization": 0.0,
+        "nanoinfer_cuda_graph_captures_total": 2.0,
+        "nanoinfer_cuda_graph_replays_total": 8.0,
+        "nanoinfer_cuda_graph_fallbacks_total": 0.0
+      }
+    }
+  }
+}

@@ -14,7 +14,8 @@ Prefill、单 token Decode、Fixed/Paged KV Cache 和可配置 Sampling，并使
 当前已完成 Hugging Face/Qwen 接入以及 Paged KV 的 BlockPool、Allocator、BlockTable、
 Request KV 状态、事务回滚和容量指标，并完成 FCFS Request Scheduler、三重 Admission
 Budget、终态资源释放、Grouped Continuous Batching，以及 Batch×Context CUDA Graph
-Dispatcher。下一工程阶段是 OpenAI-compatible Serving；执行顺序与
+Dispatcher；现在还具备异步 Request Manager、OpenAI-compatible API 和 SSE。下一工程
+阶段是生产级请求管理；执行顺序与
 完成门禁见 [ROADMAP.md](./docs/ROADMAP.md)，教学与个人验收顺序见
 [LEARNING_PLAN.md](./docs/LEARNING_PLAN.md)。
 
@@ -29,7 +30,7 @@ Dispatcher。下一工程阶段是 OpenAI-compatible Serving；执行顺序与
 验证结果：
 
 - 6 组 B/P Shape Sweep：Cached 相对 Full-Prefix TPOT 提速 `3.07-3.65x`；
-- 129/129 全量测试在普通与
+- 136/136 全量测试在普通与
   `CUDA_LAUNCH_BLOCKING=1` 模式均通过；
 - 21/21 自定义算子通过 Compute Sanitizer memcheck，`0 errors`；
 - MiniMind 同权重 Full-Prefix 作为外部正确性 Oracle。
@@ -68,6 +69,8 @@ Dispatcher。下一工程阶段是 OpenAI-compatible Serving；执行顺序与
 - Paged KV prepare/replay/commit 外部写事务与静态 Tensor BlockTable；
 - B1/B2/B4/B8/B16 × Context Bucket CUDA Graph Dispatcher；
 - Continuous Engine 可选 Graph Decode、lazy capture、安全 fallback 和 Graph 指标；
+- Async Request Manager、线程安全 ModelRunner 与 Continuous Engine 后台驱动；
+- OpenAI completions/chat/models、SSE、health 与 Prometheus text metrics；
 - EOS、PAD、最大新 token、finish reason 与异常回收。
 - Greedy、Temperature、Top-K、Top-P、Repetition Penalty、多 EOS、Stop token
   sequence 与可复现随机种子。
@@ -223,6 +226,7 @@ NanoInfer/
 - [M4 Request Scheduler 优化报告](./docs/M4_REQUEST_SCHEDULER_OPTIMIZATION_REPORT.zh-CN.md)
 - [M5 Continuous Batching 优化报告](./docs/M5_CONTINUOUS_BATCHING_OPTIMIZATION_REPORT.zh-CN.md)
 - [M6 CUDA Graph 优化报告](./docs/M6_CUDA_GRAPH_OPTIMIZATION_REPORT.zh-CN.md)
+- [M7 OpenAI Serving 优化报告](./docs/M7_OPENAI_SERVING_OPTIMIZATION_REPORT.zh-CN.md)
 - [后续工程 Roadmap](./docs/ROADMAP.md)
 - [模块化学习计划](./docs/LEARNING_PLAN.md)
 - [结构化优化汇总](./artifacts/day07_rmsnorm/optimization_summary.json)
@@ -237,7 +241,7 @@ NanoInfer/
   尚无直接消费 BlockTable 的 Paged Attention CUDA Kernel；
 - Continuous Batching 已支持 mixed-length Grouped 执行，但不同 cache length 尚不能进入
   同一个 ragged Paged Attention Tensor Batch；
-- CUDA Graph 已覆盖 Paged Decode，但尚无网络 API、量化或多 GPU；
+- OpenAI API/SSE 已可运行，但尚无生产级 cancellation/backpressure、量化或多 GPU；
 - CUDA 快路径面向 contiguous FP16，其余情况走 Reference fallback；
 - 既有性能基准使用 synthetic token IDs，不包含 tokenizer、网络与排队时间；真实
   Qwen 已完成正确性验证，但尚未完成在线 Serving 性能基准；
