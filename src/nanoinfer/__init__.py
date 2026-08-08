@@ -43,6 +43,13 @@ from .huggingface import (
 )
 from .model import NanoInferModel
 from .observability import Histogram, NanoInferMetrics, ObservabilitySnapshot
+from .online_benchmark import (
+    BackendGeneration,
+    DistributionSummary,
+    OnlineBenchmarkResult,
+    RequestTrace,
+    run_open_loop,
+)
 from .paged_cache import (
     BlockAllocator,
     BlockTable,
@@ -85,6 +92,7 @@ from .weights import (
 __all__ = [
     "AdmissionBlockReason",
     "AsyncRequestManager",
+    "BackendGeneration",
     "BaselineResult",
     "BlockAllocator",
     "BlockTable",
@@ -96,6 +104,7 @@ __all__ = [
     "ComparisonReport",
     "CompletionResult",
     "ContinuousBatchEngine",
+    "DistributionSummary",
     "EngineRequestState",
     "EngineSnapshot",
     "ExecutionGroup",
@@ -120,6 +129,7 @@ __all__ = [
     "NanoInferMetrics",
     "NanoInferModel",
     "ObservabilitySnapshot",
+    "OnlineBenchmarkResult",
     "PagedKVCacheStorage",
     "ReferenceExecutor",
     "Request",
@@ -131,6 +141,7 @@ __all__ = [
     "RequestQueueFullError",
     "RequestStatus",
     "RequestTimeoutError",
+    "RequestTrace",
     "RunnerMetrics",
     "RuntimeConfig",
     "SchedulerConfig",
@@ -153,5 +164,6 @@ __all__ = [
     "load_hf_weights_strict",
     "load_minimind_weights_strict",
     "load_safetensors_state_dict",
+    "run_open_loop",
     "sample_next_tokens",
 ]

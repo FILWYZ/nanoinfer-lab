@@ -28,6 +28,8 @@ with the commands in [VALIDATION.md](../docs/VALIDATION.md).
 | `m7_serving/qwen25_openai_serving_rtx5060_v1.json` | 真实 Qwen2.5 BF16 OpenAI API、Chat、SSE、KV/Graph Metrics |
 | `m8_request_governance/request_governance_rtx5060_v1.json` | Cancellation/Timeout/Backpressure/Failure/Shutdown 资源不变量 |
 | `m9_observability/qwen25_observability_rtx5060_v1.json` | Qwen2.5 BF16 请求时间线、Prometheus 指标面、Grafana Dashboard 与资源终态 |
+| `m10_online_benchmark/comparison_qwen25_rtx5060_v2.json` | 同合同 NanoInfer/Transformers/vLLM 四档 open-loop 合并对比 |
+| `m10_online_benchmark/nanoinfer_qwen25_rtx5060_v2_diagnostics.json` | NanoInfer 每档 Batch/Prefill/Decode/Graph 饱和诊断 |
 
 Asset hashes, environment and interpretation for the four real-model reports are
 documented in [HF_QWEN_VALIDATION.md](../docs/HF_QWEN_VALIDATION.md).
@@ -43,6 +45,8 @@ CUDA Graph 与 OpenAI Serving 的证据和边界分别见
 请求治理与可观测性分别见
 [M8_REQUEST_GOVERNANCE_OPTIMIZATION_REPORT.zh-CN.md](../docs/M8_REQUEST_GOVERNANCE_OPTIMIZATION_REPORT.zh-CN.md)
 和 [M9_OBSERVABILITY_OPTIMIZATION_REPORT.zh-CN.md](../docs/M9_OBSERVABILITY_OPTIMIZATION_REPORT.zh-CN.md)。
+在线压测合同、四后端结果和 Profile 归因见
+[M10_ONLINE_BENCHMARK_REPORT.zh-CN.md](../docs/M10_ONLINE_BENCHMARK_REPORT.zh-CN.md)。
 
 ## Interpretation rules
 

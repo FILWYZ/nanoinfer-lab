@@ -16,6 +16,7 @@
 | M7 OpenAI Serving | 工程已通过；统一教学待后续 | Async Request Manager、ModelRunner、OpenAI completions/chat/models、SSE、health/metrics、真实 Qwen uvicorn |
 | M8 生产级请求管理 | 实现与五类故障矩阵通过；一项门禁待复跑 | Cancellation、Timeout、Queue Limit、Backpressure、故障/优雅退出资源回收已通过；SSE client-disconnect cleanup 待授权复跑 |
 | M9 Observability | 工程已通过；统一教学待后续 | Request timeline、Prometheus Histogram/Counter/Gauge、Grafana 9 面板、真实 Qwen RTX 5060 Artifact |
+| M10 Online Benchmark | 工程已通过；统一教学待后续 | 1/5/10/20 req/s open-loop、NanoInfer/Transformers/vLLM、公平合同与自动报告 |
 
 ## M3 最终结果
 
@@ -48,7 +49,7 @@ token 的实测：
 
 ## 工程状态与学习状态
 
-M3/M4/M5/M6/M7/M9 的代码、测试、服务器实测与技术文档已经完成；M8 代码和五类故障矩阵
+M3/M4/M5/M6/M7/M9/M10 的代码、测试、服务器实测与技术文档已经完成；M8 代码和五类故障矩阵
 已通过，但 SSE client-disconnect 门禁仍待授权复跑。按当前约定先连续推进主体优化，
 个人掌握状态均未检测，因此只标记“工程已通过”，不标记“已掌握”。
 
@@ -74,14 +75,14 @@ M3/M4/M5/M6/M7/M9 的代码、测试、服务器实测与技术文档已经完�
 
 ## 下一步
 
-下一工程阶段为 M10 Online Benchmark；同时保留 M8 SSE 断连复跑门禁：
+下一工程阶段为 M11 部署工程；同时保留 M8 SSE 断连复跑门禁：
 
-1. 固定 Workload、Warm-up 与开环 request-rate driver；
-2. 1/5/10/20 req/s 的 TTFT/TPOT/E2E/Queue P50/P95/P99；
-3. Request/Token Throughput、失败率和实际到达率；
-4. NanoInfer/PyTorch/vLLM 同模型同负载对比；
-5. 自动 JSON/Markdown 报告；
-6. 用户授权后复跑 SSE client-disconnect cleanup。
+1. Dockerfile 与 CPU/CUDA 目标；
+2. Compose 一键启动 NanoInfer、Prometheus、Grafana；
+3. Unit/Format/Static/CPU/CUDA 条件 CI；
+4. 配置文件和启动参数管理；
+5. 用户授权后复跑 SSE client-disconnect cleanup；
+6. M12 优先实现 Profile 证明必要的 Ragged Paged Decode。
 
 ## 证据入口
 
@@ -118,5 +119,13 @@ M3/M4/M5/M6/M7/M9 的代码、测试、服务器实测与技术文档已经完�
 - `scripts/run_observability_validation.py`
 - `deploy/prometheus/prometheus.yml`
 - `deploy/grafana/dashboards/nanoinfer-overview.json`
+- `docs/M10_ONLINE_BENCHMARK_REPORT.zh-CN.md`
+- `artifacts/m10_online_benchmark/ONLINE_BENCHMARK_REPORT.md`
+- `artifacts/m10_online_benchmark/comparison_qwen25_rtx5060_v2.json`
+- `artifacts/m10_online_benchmark/nanoinfer_qwen25_rtx5060_v2_diagnostics.json`
+- `src/nanoinfer/online_benchmark.py`
+- `tests/test_online_benchmark.py`
+- `scripts/run_online_benchmark.py`
+- `scripts/generate_online_benchmark_report.py`
 - `docs/ROADMAP.md`
 - `docs/LEARNING_PLAN.md`

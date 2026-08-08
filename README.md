@@ -14,9 +14,10 @@ Prefill、单 token Decode、Fixed/Paged KV Cache 和可配置 Sampling，并使
 当前已完成 Hugging Face/Qwen 接入以及 Paged KV 的 BlockPool、Allocator、BlockTable、
 Request KV 状态、事务回滚和容量指标，并完成 FCFS Request Scheduler、三重 Admission
 Budget、终态资源释放、Grouped Continuous Batching，以及 Batch×Context CUDA Graph
-Dispatcher；现在还具备异步 Request Manager、OpenAI-compatible API 和 SSE。下一工程
-阶段已进入 Online Benchmark；生产级请求治理与 Prometheus/Grafana Observability 代码、
-故障矩阵和真实 Qwen/RTX 5060 证据已经形成，其中 SSE client-disconnect 门禁仍待授权复跑。执行顺序与
+Dispatcher；现在还具备异步 Request Manager、OpenAI-compatible API 和 SSE。生产级
+请求治理、Prometheus/Grafana Observability 与 Online Benchmark 已形成代码、故障矩阵、
+真实 Qwen/RTX 5060 证据和 vLLM 公平对比；下一阶段为部署工程，其中 SSE
+client-disconnect 门禁仍待授权复跑。执行顺序与
 完成门禁见 [ROADMAP.md](./docs/ROADMAP.md)，教学与个人验收顺序见
 [LEARNING_PLAN.md](./docs/LEARNING_PLAN.md)。
 
@@ -31,7 +32,7 @@ Dispatcher；现在还具备异步 Request Manager、OpenAI-compatible API 和 S
 验证结果：
 
 - 6 组 B/P Shape Sweep：Cached 相对 Full-Prefix TPOT 提速 `3.07-3.65x`；
-- 除待授权复跑的 1 项 SSE 断连门禁外，146 项测试在普通与
+- 除待授权复跑的 1 项 SSE 断连门禁外，150 项测试在普通与
   `CUDA_LAUNCH_BLOCKING=1` 模式均通过；
 - 21/21 自定义算子通过 Compute Sanitizer memcheck，`0 errors`；
 - MiniMind 同权重 Full-Prefix 作为外部正确性 Oracle。
@@ -75,6 +76,7 @@ Dispatcher；现在还具备异步 Request Manager、OpenAI-compatible API 和 S
 - Cancellation、Timeout、Admission、Queue Limit、Backpressure、故障回收与优雅退出；
 - TTFT/TPOT/E2E/Queue/Prefill/Decode Histogram、Request/Token/Batch/KV/GPU 指标；
 - Prometheus scrape 配置与 Grafana 9 面板 provisioning；
+- 1/5/10/20 req/s open-loop benchmark、逐请求 trace 与自动对比报告；
 - EOS、PAD、最大新 token、finish reason 与异常回收。
 - Greedy、Temperature、Top-K、Top-P、Repetition Penalty、多 EOS、Stop token
   sequence 与可复现随机种子。
