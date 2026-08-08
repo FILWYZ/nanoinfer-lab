@@ -1,7 +1,12 @@
 # NanoInfer M6：CUDA Graph 设计审计与实施门禁
 
 更新日期：2026-08-08  
-状态：**Graph-safety 审计完成，代码实现进行中，不标记 M6 完成**
+状态：**Graph-safety 审计历史文档；M6 工程已完成**
+
+> 实施更新：M6 已完成，最终实现与结果见
+> [M6 CUDA Graph 优化报告](./M6_CUDA_GRAPH_OPTIMIZATION_REPORT.zh-CN.md)。实现没有永久
+> 预留 scratch block，而是采用零初始化 KV Pool + inactive lane 零 delta scatter，在不减少
+> Scheduler 可用 KV 容量的前提下通过 padding 隔离门禁。
 
 ## 1. 为什么不能直接 Capture 当前 Decode
 

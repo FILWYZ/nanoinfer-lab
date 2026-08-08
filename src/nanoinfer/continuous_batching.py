@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 import torch
 
+from .cuda_graph import CUDAGraphDecodeDispatcher
 from .scheduler import FCFSScheduler, Request, RequestStatus, SchedulerDecision
 
 
@@ -80,14 +81,23 @@ class ContinuousBatchEngine:
         self,
         scheduler: FCFSScheduler,
         *,
+        decode_dispatcher: CUDAGraphDecodeDispatcher | None = None,
         clock: Callable[[], float] = time.perf_counter,
     ) -> None:
         if not isinstance(scheduler, FCFSScheduler):
             raise TypeError("scheduler must be an FCFSScheduler")
         if not callable(clock):
             raise TypeError("clock must be callable")
+        if decode_dispatcher is not None and (
+            not isinstance(decode_dispatcher, CUDAGraphDecodeDispatcher)
+            or decode_dispatcher.executor is not scheduler.executor
+        ):
+            raise ValueError(
+                "decode_dispatcher must use the scheduler's ReferenceExecutor"
+            )
         self.scheduler = scheduler
         self.executor = scheduler.executor
+        self.decode_dispatcher = decode_dispatcher
         self._clock = clock
         self._states: dict[str, EngineRequestState] = {}
         self._iteration = 0
@@ -302,11 +312,18 @@ class ContinuousBatchEngine:
             dtype=torch.long,
         )
         try:
-            output = self.executor.decode(
-                next_inputs,
-                slots,
-                trusted_token_ids=True,
-            )
+            if self.decode_dispatcher is None:
+                output = self.executor.decode(
+                    next_inputs,
+                    slots,
+                    trusted_token_ids=True,
+                )
+            else:
+                output = self.decode_dispatcher.decode(
+                    next_inputs,
+                    slots,
+                    trusted_token_ids=True,
+                )
         except Exception as error:  # noqa: BLE001 - request failure boundary
             self._fail_group(request_ids, "decode", error, failed)
             return 0

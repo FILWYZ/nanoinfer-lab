@@ -16,6 +16,12 @@ from .continuous_batching import (
     ExecutionGroup,
     IterationResult,
 )
+from .cuda_graph import (
+    CUDAGraphDecodeDispatcher,
+    CUDAGraphMetrics,
+    GraphBucket,
+    StaticPagedDecodeCore,
+)
 from .executor import CachedForwardOutput, ReferenceExecutor
 from .generation import (
     FinishReason,
@@ -66,6 +72,8 @@ __all__ = [
     "BaselineResult",
     "BlockAllocator",
     "BlockTable",
+    "CUDAGraphDecodeDispatcher",
+    "CUDAGraphMetrics",
     "CacheSnapshot",
     "CachedBaselineResult",
     "CachedForwardOutput",
@@ -78,6 +86,7 @@ __all__ = [
     "FinishReason",
     "GenerationConfig",
     "GenerationResult",
+    "GraphBucket",
     "HFModelMetadata",
     "HFTokenizer",
     "HuggingFaceAssetError",
@@ -99,6 +108,7 @@ __all__ = [
     "SchedulerConfig",
     "SchedulerDecision",
     "SchedulerSnapshot",
+    "StaticPagedDecodeCore",
     "UnsupportedConfigurationError",
     "WeightLoadError",
     "adapt_hf_config",

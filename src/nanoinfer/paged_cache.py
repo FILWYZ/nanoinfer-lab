@@ -38,8 +38,11 @@ class KVBlockPool:
             self.block_size,
             self.head_dim,
         )
-        self.keys = torch.empty(shape, device=device, dtype=dtype)
-        self.values = torch.empty(shape, device=device, dtype=dtype)
+        # Static graph writes use an additive delta so padded rows can safely
+        # collide with a real physical block.  Zero initialization guarantees
+        # that an as-yet unwritten token never contributes NaN/Inf to that delta.
+        self.keys = torch.zeros(shape, device=device, dtype=dtype)
+        self.values = torch.zeros(shape, device=device, dtype=dtype)
 
     @property
     def device(self) -> torch.device:
@@ -489,6 +492,71 @@ class PagedKVCacheStorage(KVCacheBackend):
         """Expose read-only-by-convention state for scheduling and diagnostics."""
 
         return self._states[self._validate_slot_ids((request_id,))[0]]
+
+    def prepare_external_append(
+        self,
+        slot_ids: Sequence[int],
+        *,
+        expected_start: int,
+        append_length: int = 1,
+    ) -> None:
+        """Reserve blocks for an append whose tensor writes happen externally.
+
+        CUDA Graph replay cannot execute the Python allocator.  The dispatcher
+        therefore reserves any boundary block before replay and only publishes
+        the new logical length after every layer has been written successfully.
+        """
+
+        normalized = self._validate_slot_ids(slot_ids)
+        self._ensure_pending(normalized, expected_start, append_length)
+
+    def external_block_table_tensor(
+        self,
+        slot_ids: Sequence[int],
+        *,
+        block_count: int,
+        fill_block_id: int = 0,
+    ) -> torch.Tensor:
+        """Materialize fixed-width physical block tables for static execution."""
+
+        normalized = self._validate_slot_ids(slot_ids)
+        if type(block_count) is not int or not 0 < block_count <= self._max_blocks_per_request:
+            raise ValueError("block_count is outside the request block-table capacity")
+        if (
+            type(fill_block_id) is not int
+            or not 0 <= fill_block_id < self.pool.num_blocks
+        ):
+            raise ValueError("fill_block_id is outside the physical KV pool")
+        rows: list[list[int]] = []
+        for request_id in normalized:
+            blocks = self._states[request_id].block_table.block_ids
+            if len(blocks) > block_count:
+                raise ValueError("block_count is smaller than an active block table")
+            rows.append(blocks + [fill_block_id] * (block_count - len(blocks)))
+        return torch.tensor(rows, device=self.device, dtype=torch.long)
+
+    def commit_external_append(
+        self,
+        slot_ids: Sequence[int],
+        *,
+        expected_start: int,
+        append_length: int = 1,
+    ) -> CacheSnapshot:
+        """Publish an external append after the graph wrote every KV layer."""
+
+        normalized = self._validate_slot_ids(slot_ids)
+        self._validate_pending(normalized, expected_start, append_length)
+        required_layers = set(range(self.num_layers))
+        for request_id in normalized:
+            pending = self._states[request_id].pending
+            if pending is None:
+                raise RuntimeError("request has no pending external KV append")
+            pending.staged_layers.update(required_layers)
+        return self.commit_append(
+            normalized,
+            expected_start=expected_start,
+            append_length=append_length,
+        )
 
     def _ensure_pending(
         self,

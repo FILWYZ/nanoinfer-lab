@@ -24,6 +24,7 @@ with the commands in [VALIDATION.md](../docs/VALIDATION.md).
 | `m3_paged_kv/paged_kv_rtx5060_fp16_v2.json` | Paged KV v2：Block chunk 写入后的最终 RTX 5060 结果 |
 | `m4_scheduler/scheduler_rtx5060_fp16_v1.json` | FCFS、Token/KV Admission、故障释放和调度开销证据 |
 | `m5_continuous_batching/continuous_batching_rtx5060_fp16_v1.json` | Uniform/Mixed Sequential vs Continuous 公平 A/B |
+| `m6_cuda_graph/cuda_graph_rtx5060_fp16_v4.json` | B1/B2/B4/B8/B16 Eager/Static/Graph、显存、正确性与 Mixed E2E |
 
 Asset hashes, environment and interpretation for the four real-model reports are
 documented in [HF_QWEN_VALIDATION.md](../docs/HF_QWEN_VALIDATION.md).

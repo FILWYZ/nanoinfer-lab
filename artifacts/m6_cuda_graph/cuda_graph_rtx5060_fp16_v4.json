@@ -1,0 +1,441 @@
+{
+  "environment": {
+    "torch": "2.13.0+cu130",
+    "torch_cuda": "13.0",
+    "device": "cuda:0",
+    "device_name": "NVIDIA GeForce RTX 5060",
+    "dtype": "float16"
+  },
+  "model": {
+    "vocab_size": 2048,
+    "hidden_size": 256,
+    "intermediate_size": 768,
+    "num_hidden_layers": 4,
+    "num_attention_heads": 8,
+    "num_key_value_heads": 2,
+    "max_position_embeddings": 256,
+    "rope_theta": 10000.0,
+    "rms_norm_eps": 1e-06,
+    "tie_word_embeddings": true,
+    "dropout": 0.0,
+    "attention_head_dim": null,
+    "attention_bias": false,
+    "qk_norm": false,
+    "rope_style": "interleaved"
+  },
+  "runtime": {
+    "device": "cuda:0",
+    "dtype": "float16",
+    "max_batch_size": 16,
+    "max_sequence_length": 256,
+    "cache_capacity_tokens": 4096,
+    "attention_backend": "sdpa",
+    "cache_backend": "paged",
+    "kv_block_size": 16
+  },
+  "methodology": {
+    "warmup_decode_steps": 3,
+    "timed_decode_steps": 32,
+    "prompt_length": 128,
+    "active_context_bucket": 256,
+    "synthetic_weight_initialization": "normal_std_0.02; norm_weight_1.0",
+    "capture_excluded_from_steady_state": true,
+    "submission_time_is_async_host_enqueue_time": true,
+    "tpot_includes_final_device_synchronization": true
+  },
+  "correctness": {
+    "b1": {
+      "reference_vs_graph_max_abs_diff": 0.0009765625,
+      "static_vs_graph_max_abs_diff": 0.0,
+      "atol": 0.005,
+      "rtol": 0.005,
+      "reference_vs_graph_close": true,
+      "static_vs_graph_close": true,
+      "greedy_tokens_equal": true,
+      "cache_lengths_equal": true,
+      "final_graph_metrics": {
+        "captures": 2,
+        "replays": 4,
+        "eager_static_calls": 0,
+        "fallback_calls": 0,
+        "capture_failures": 0,
+        "capture_time_s": 0.021441595978103578,
+        "captured_memory_bytes": 100682752
+      }
+    },
+    "b3_to_b4_padding": {
+      "reference_vs_graph_max_abs_diff": 0.0009765625,
+      "static_vs_graph_max_abs_diff": 0.0,
+      "atol": 0.005,
+      "rtol": 0.005,
+      "reference_vs_graph_close": true,
+      "static_vs_graph_close": true,
+      "greedy_tokens_equal": true,
+      "cache_lengths_equal": true,
+      "final_graph_metrics": {
+        "captures": 2,
+        "replays": 4,
+        "eager_static_calls": 0,
+        "fallback_calls": 0,
+        "capture_failures": 0,
+        "capture_time_s": 0.0222752129775472,
+        "captured_memory_bytes": 100707328
+      }
+    }
+  },
+  "benchmarks": {
+    "b1": {
+      "reference_eager": {
+        "mode": "reference_eager",
+        "batch_size": 1,
+        "steps": 32,
+        "submission_p50_us": 2931.0845129657537,
+        "submission_p95_us": 3176.119993440807,
+        "gpu_p50_ms": 2.949568033218384,
+        "gpu_p95_ms": 3.2017600536346436,
+        "tpot_ms": 3.1976932823454263,
+        "token_throughput": 312.7254278954877,
+        "dispatcher": null
+      },
+      "static_eager": {
+        "mode": "static_eager",
+        "batch_size": 1,
+        "steps": 32,
+        "submission_p50_us": 3211.1055043060333,
+        "submission_p95_us": 3544.2629596218467,
+        "gpu_p50_ms": 3.2300961017608643,
+        "gpu_p95_ms": 3.5695040225982666,
+        "tpot_ms": 3.3120525622507557,
+        "token_throughput": 301.92757548522565,
+        "dispatcher": {
+          "captures": 0,
+          "replays": 0,
+          "eager_static_calls": 35,
+          "fallback_calls": 0,
+          "capture_failures": 0,
+          "capture_time_s": 0.0,
+          "captured_memory_bytes": 0
+        }
+      },
+      "cuda_graph": {
+        "mode": "cuda_graph",
+        "batch_size": 1,
+        "steps": 32,
+        "submission_p50_us": 473.97150774486363,
+        "submission_p95_us": 522.6070061326027,
+        "gpu_p50_ms": 0.506879985332489,
+        "gpu_p95_ms": 0.5539839863777161,
+        "tpot_ms": 0.5222199069976341,
+        "token_throughput": 1914.9021065650998,
+        "dispatcher": {
+          "captures": 1,
+          "replays": 35,
+          "eager_static_calls": 0,
+          "fallback_calls": 0,
+          "capture_failures": 0,
+          "capture_time_s": 0.016406927024945617,
+          "captured_memory_bytes": 67119104
+        }
+      },
+      "graph_vs_static": {
+        "submission_speedup": 6.774891426668952,
+        "tpot_speedup": 6.342256428508308
+      },
+      "graph_vs_reference": {
+        "tpot_speedup": 6.123269602512325
+      }
+    },
+    "b2": {
+      "reference_eager": {
+        "mode": "reference_eager",
+        "batch_size": 2,
+        "steps": 32,
+        "submission_p50_us": 3343.2339841965586,
+        "submission_p95_us": 3575.040027499199,
+        "gpu_p50_ms": 3.356368064880371,
+        "gpu_p95_ms": 3.5878400802612305,
+        "tpot_ms": 3.4635049687494757,
+        "token_throughput": 577.4497273847177,
+        "dispatcher": null
+      },
+      "static_eager": {
+        "mode": "static_eager",
+        "batch_size": 2,
+        "steps": 32,
+        "submission_p50_us": 3229.8265141434968,
+        "submission_p95_us": 3320.3260391019285,
+        "gpu_p50_ms": 3.249008059501648,
+        "gpu_p95_ms": 3.3076798915863037,
+        "tpot_ms": 3.2880376875255024,
+        "token_throughput": 608.2655340563178,
+        "dispatcher": {
+          "captures": 0,
+          "replays": 0,
+          "eager_static_calls": 35,
+          "fallback_calls": 0,
+          "capture_failures": 0,
+          "capture_time_s": 0.0,
+          "captured_memory_bytes": 0
+        }
+      },
+      "cuda_graph": {
+        "mode": "cuda_graph",
+        "batch_size": 2,
+        "steps": 32,
+        "submission_p50_us": 451.00803254172206,
+        "submission_p95_us": 499.5320341549814,
+        "gpu_p50_ms": 0.4848639965057373,
+        "gpu_p95_ms": 0.5335040092468262,
+        "tpot_ms": 0.4986834064766299,
+        "token_throughput": 4010.5605561065067,
+        "dispatcher": {
+          "captures": 1,
+          "replays": 35,
+          "eager_static_calls": 0,
+          "fallback_calls": 0,
+          "capture_failures": 0,
+          "capture_time_s": 0.010220226016826928,
+          "captured_memory_bytes": 67123200
+        }
+      },
+      "graph_vs_static": {
+        "submission_speedup": 7.161350311082787,
+        "tpot_speedup": 6.593437128290716
+      },
+      "graph_vs_reference": {
+        "tpot_speedup": 6.945298206772773
+      }
+    },
+    "b4": {
+      "reference_eager": {
+        "mode": "reference_eager",
+        "batch_size": 4,
+        "steps": 32,
+        "submission_p50_us": 4077.378485817462,
+        "submission_p95_us": 5102.765979245305,
+        "gpu_p50_ms": 4.1091039180755615,
+        "gpu_p95_ms": 5.132383823394775,
+        "tpot_ms": 4.258604592905613,
+        "token_throughput": 939.2748053349633,
+        "dispatcher": null
+      },
+      "static_eager": {
+        "mode": "static_eager",
+        "batch_size": 4,
+        "steps": 32,
+        "submission_p50_us": 3239.0414853580296,
+        "submission_p95_us": 3545.999003108591,
+        "gpu_p50_ms": 3.253167986869812,
+        "gpu_p95_ms": 3.5589120388031006,
+        "tpot_ms": 3.3499484688945813,
+        "token_throughput": 1194.048218096896,
+        "dispatcher": {
+          "captures": 0,
+          "replays": 0,
+          "eager_static_calls": 35,
+          "fallback_calls": 0,
+          "capture_failures": 0,
+          "capture_time_s": 0.0,
+          "captured_memory_bytes": 0
+        }
+      },
+      "cuda_graph": {
+        "mode": "cuda_graph",
+        "batch_size": 4,
+        "steps": 32,
+        "submission_p50_us": 498.90700029209256,
+        "submission_p95_us": 534.7319529391825,
+        "gpu_p50_ms": 0.5222399830818176,
+        "gpu_p95_ms": 0.5580800175666809,
+        "tpot_ms": 0.5372489686124027,
+        "token_throughput": 7445.337699448974,
+        "dispatcher": {
+          "captures": 1,
+          "replays": 35,
+          "eager_static_calls": 0,
+          "fallback_calls": 0,
+          "capture_failures": 0,
+          "capture_time_s": 0.011399971030186862,
+          "captured_memory_bytes": 67131392
+        }
+      },
+      "graph_vs_static": {
+        "submission_speedup": 6.492275080248793,
+        "tpot_speedup": 6.235374406668049
+      },
+      "graph_vs_reference": {
+        "tpot_speedup": 7.926687330651677
+      }
+    },
+    "b8": {
+      "reference_eager": {
+        "mode": "reference_eager",
+        "batch_size": 8,
+        "steps": 32,
+        "submission_p50_us": 5371.724488213658,
+        "submission_p95_us": 5621.673015411943,
+        "gpu_p50_ms": 5.395679950714111,
+        "gpu_p95_ms": 5.654399871826172,
+        "tpot_ms": 5.5013943110679975,
+        "token_throughput": 1454.1768045793726,
+        "dispatcher": null
+      },
+      "static_eager": {
+        "mode": "static_eager",
+        "batch_size": 8,
+        "steps": 32,
+        "submission_p50_us": 3243.2940206490457,
+        "submission_p95_us": 3300.525015220046,
+        "gpu_p50_ms": 3.2626079320907593,
+        "gpu_p95_ms": 3.3226239681243896,
+        "tpot_ms": 3.2914389685174683,
+        "token_throughput": 2430.547877849111,
+        "dispatcher": {
+          "captures": 0,
+          "replays": 0,
+          "eager_static_calls": 35,
+          "fallback_calls": 0,
+          "capture_failures": 0,
+          "capture_time_s": 0.0,
+          "captured_memory_bytes": 0
+        }
+      },
+      "cuda_graph": {
+        "mode": "cuda_graph",
+        "batch_size": 8,
+        "steps": 32,
+        "submission_p50_us": 564.7115176543593,
+        "submission_p95_us": 589.4590285606682,
+        "gpu_p50_ms": 0.5949440002441406,
+        "gpu_p95_ms": 0.6504639983177185,
+        "tpot_ms": 0.6203279990586452,
+        "token_throughput": 12896.40321271987,
+        "dispatcher": {
+          "captures": 1,
+          "replays": 35,
+          "eager_static_calls": 0,
+          "fallback_calls": 0,
+          "capture_failures": 0,
+          "capture_time_s": 0.011406884994357824,
+          "captured_memory_bytes": 67148288
+        }
+      },
+      "graph_vs_static": {
+        "submission_speedup": 5.743275848384866,
+        "tpot_speedup": 5.305965511007506
+      },
+      "graph_vs_reference": {
+        "tpot_speedup": 8.868524908462016
+      }
+    },
+    "b16": {
+      "reference_eager": {
+        "mode": "reference_eager",
+        "batch_size": 16,
+        "steps": 32,
+        "submission_p50_us": 7990.27198809199,
+        "submission_p95_us": 8324.404014274478,
+        "gpu_p50_ms": 8.009344100952148,
+        "gpu_p95_ms": 8.347552299499512,
+        "tpot_ms": 8.016731813768274,
+        "token_throughput": 1995.8257768484812,
+        "dispatcher": null
+      },
+      "static_eager": {
+        "mode": "static_eager",
+        "batch_size": 16,
+        "steps": 32,
+        "submission_p50_us": 3358.610498253256,
+        "submission_p95_us": 3560.407960321754,
+        "gpu_p50_ms": 3.3829920291900635,
+        "gpu_p95_ms": 3.584768056869507,
+        "tpot_ms": 3.4436029691278236,
+        "token_throughput": 4646.296377207617,
+        "dispatcher": {
+          "captures": 0,
+          "replays": 0,
+          "eager_static_calls": 35,
+          "fallback_calls": 0,
+          "capture_failures": 0,
+          "capture_time_s": 0.0,
+          "captured_memory_bytes": 0
+        }
+      },
+      "cuda_graph": {
+        "mode": "cuda_graph",
+        "batch_size": 16,
+        "steps": 32,
+        "submission_p50_us": 687.8865242470056,
+        "submission_p95_us": 757.2739850729704,
+        "gpu_p50_ms": 0.7157760262489319,
+        "gpu_p95_ms": 0.7839679718017578,
+        "tpot_ms": 0.736230500478996,
+        "token_throughput": 21732.324305486265,
+        "dispatcher": {
+          "captures": 1,
+          "replays": 35,
+          "eager_static_calls": 0,
+          "fallback_calls": 0,
+          "capture_failures": 0,
+          "capture_time_s": 0.011973139946348965,
+          "captured_memory_bytes": 67182080
+        }
+      },
+      "graph_vs_static": {
+        "submission_speedup": 4.882506605184273,
+        "tpot_speedup": 4.677343531526329
+      },
+      "graph_vs_reference": {
+        "tpot_speedup": 10.888888477932577
+      }
+    }
+  },
+  "mixed_continuous_batching": {
+    "workload": {
+      "prompt_lengths": [
+        64,
+        96,
+        128,
+        64,
+        96,
+        128,
+        160,
+        192
+      ],
+      "output_lengths": [
+        8,
+        7,
+        6,
+        5,
+        8,
+        7,
+        6,
+        5
+      ]
+    },
+    "reference_eager": {
+      "mode": "reference_eager",
+      "e2e_p50_ms": 119.99858502531424,
+      "e2e_p95_ms": 120.31239201314747,
+      "samples": 3,
+      "dispatcher": null
+    },
+    "cuda_graph": {
+      "mode": "cuda_graph",
+      "e2e_p50_ms": 40.774095978122205,
+      "e2e_p95_ms": 41.564213985111564,
+      "samples": 3,
+      "dispatcher": {
+        "captures": 4,
+        "replays": 116,
+        "eager_static_calls": 0,
+        "fallback_calls": 0,
+        "capture_failures": 0,
+        "capture_time_s": 0.04133855999680236,
+        "captured_memory_bytes": 167819264
+      }
+    },
+    "outputs_equal": true,
+    "e2e_speedup": 2.943010314433478
+  }
+}

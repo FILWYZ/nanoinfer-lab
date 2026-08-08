@@ -12,7 +12,8 @@
 | M3 Paged KV Cache | 工程已通过；待教学验收 | Fixed/Paged 对齐、Block 生命周期、OOM 回滚、容量/延迟 Artifact |
 | M4 Request Scheduler | 工程已通过；统一教学待后续 | FCFS、三重 Admission、终态释放与 RTX 5060 Artifact |
 | M5 Continuous Batching | Grouped 版本工程已通过；统一教学待后续 | 动态加入退出、混合 Phase、吞吐 A/B |
-| M6 CUDA Graph | 进行中 | Graph-safety 审计完成；Batch×Context Bucket 数据面待实现 |
+| M6 CUDA Graph | 工程已通过；统一教学待后续 | Batch×Context Bucket、事务 Paged KV、Dispatcher、Continuous Engine 接入与 RTX 5060 A/B |
+| M7 OpenAI Serving | 进行中 | Engine/Serving 解耦、Async Request Manager、OpenAI API 与 SSE 待实现 |
 
 ## M3 最终结果
 
@@ -45,7 +46,7 @@ token 的实测：
 
 ## 工程状态与学习状态
 
-M3/M4/M5 的代码、测试、服务器实测与技术文档已经完成；按当前约定先连续推进主体优化，
+M3/M4/M5/M6 的代码、测试、服务器实测与技术文档已经完成；按当前约定先连续推进主体优化，
 个人掌握状态均未检测，因此只标记“工程已通过”，不标记“已掌握”。
 
 ## M5 最终结果
@@ -58,18 +59,26 @@ M3/M4/M5 的代码、测试、服务器实测与技术文档已经完成；按�
 - 完成后 64/64 Block 空闲；
 - 普通和阻塞回归均为 `124 passed, 13 subtests passed`。
 
+## M6 最终结果
+
+- B1/B2/B4/B8/B16 × Context Bucket CUDA Graph Dispatcher 已实现；
+- B1/B3 padding 下 Reference vs Graph max abs `0.0009765625`，Static vs Graph 为 `0`；
+- B1/B2/B4/B8/B16 TPOT 相对动态 Eager 提升分别为
+  `6.12×/6.95×/7.93×/8.87×/10.89×`；
+- Mixed Continuous Batching E2E `120.00 → 40.77 ms`，提升 `2.94×`，输出完全一致；
+- 捕获时间、额外显存、replay/fallback/capture failure 均进入指标；
+- 普通和阻塞回归均为 `129 passed`。
+
 ## 下一步
 
-下一工程阶段为 M6 CUDA Graph：
+下一工程阶段为 M7 OpenAI-compatible Serving：
 
-1. Graph-friendly Decode 热路径与静态 Buffer；
-2. B1/B2/B4/B8/B16 Graph Bucket；
-3. CUDA Graph Dispatcher；
-4. 实际 Group 到 Bucket 的映射；
-5. Eager/Graph CPU launch 和 TPOT A/B。
-
-M6 审计确认仅按 Batch Capture 不足，Context length 同样影响 Attention shape；实施方案
-已调整为 Batch×Context Bucket，并保留 Paged KV prepare/replay/commit 事务。
+1. Serving 与 ModelRunner/Engine 解耦；
+2. Async Request Manager；
+3. OpenAI completions/chat/models API；
+4. SSE Streaming；
+5. health 和基础 metrics；
+6. 为 M8 请求取消、超时和断连清理预留生命周期接口。
 
 ## 证据入口
 
@@ -87,5 +96,9 @@ M6 审计确认仅按 Batch Capture 不足，Context length 同样影响 Attenti
 - `tests/test_continuous_batching.py`
 - `scripts/run_continuous_batching_validation.py`
 - `docs/M6_CUDA_GRAPH_DESIGN_AUDIT.zh-CN.md`
+- `docs/M6_CUDA_GRAPH_OPTIMIZATION_REPORT.zh-CN.md`
+- `artifacts/m6_cuda_graph/cuda_graph_rtx5060_fp16_v4.json`
+- `tests/test_cuda_graph.py`
+- `scripts/run_cuda_graph_validation.py`
 - `docs/ROADMAP.md`
 - `docs/LEARNING_PLAN.md`
