@@ -51,7 +51,8 @@ BF16/FP16、C128、单 worker。M0-M10 主体、M11 部署实现、M12 Profile �
 
 ## 教学状态
 
-工程阶段已收口，个人掌握尚未检测。关闭或接受两个外部门禁后，按以下顺序统一教学：
+工程阶段已收口，个人掌握尚未检测，统一教学已经开始。两个外部门禁作为项目边界保留，
+不再阻止已验证模块的知识回顾。教学顺序：
 
 1. 完整运行链路；
 2. Runtime/Loader/Model；
@@ -65,6 +66,7 @@ BF16/FP16、C128、单 worker。M0-M10 主体、M11 部署实现、M12 Profile �
 ## 入口
 
 - `docs/FINAL_OPTIMIZATION_RELEASE_REPORT.zh-CN.md`
+- `docs/FINAL_UNIFIED_TEACHING_GUIDE.zh-CN.md`
 - `docs/ROADMAP.md`
 - `docs/LEARNING_PLAN.md`
 - `artifacts/final_release/final_repeated_qwen25_rtx5060_v2.json`

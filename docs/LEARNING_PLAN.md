@@ -1,6 +1,6 @@
 # NanoInfer 学习计划
 
-更新日期：2026-08-08
+更新日期：2026-08-09
 
 ## 固定教学流程
 
@@ -16,16 +16,17 @@
 工程状态与个人掌握状态分开记录。代码测试通过只代表“工程完成”；只有完成检测和
 纠错，才代表“已掌握”。
 
-## 当前安排：主体工程连续优化，完成后统一教学
+## 当前安排：统一回顾教学进行中
 
-用户已明确要求先完成后续主体优化，再统一进行讲解、检测、纠错和面试模板。因此当前
-不穿插个人检测，但每个工程模块仍同步技术报告、证据和未来教学问题，避免后续无法复盘。
+主体工程与 Profile 驱动优化已经收口，现已进入统一教学。主讲义为
+[最终统一教学讲义](./FINAL_UNIFIED_TEACHING_GUIDE.zh-CN.md)。当前只进行完整知识讲解，不穿插
+检测；讲义全部讲完后再统一检测、纠错和生成面试模板。
 
 当前工程进度：M3 Paged KV、M4 Request Scheduler、M5 Grouped Continuous Batching、
 M6 CUDA Graph、M7 OpenAI Serving 与 M9 Observability 已通过；M8 请求治理的一项 SSE
 断连门禁待授权复跑；M10 Online Benchmark 已通过；M11 部署实现与静态契约已通过，
-live Compose 受服务器缺少 Docker daemon 阻塞。M12 工程优化已完成 Profile 收口，当前等待
-两个外部门禁关闭后进入统一回顾教学。
+live Compose 受服务器缺少 Docker daemon 阻塞，SSE disconnect 仍待授权。这两项在教学中
+作为项目边界明确说明，不再阻止已验证模块的知识回顾。
 
 ## 待统一教学模块：Paged KV Cache
 
