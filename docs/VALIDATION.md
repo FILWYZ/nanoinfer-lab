@@ -1,4 +1,7 @@
-# Validation and Reproduction
+# Validation and Reproduction（M0 历史基线）
+
+> 本文保留早期单请求验证合同。当前 Paged KV、Serving、Online Benchmark 和 M12 门禁请同时
+> 参考各阶段报告与最终优化报告。
 
 ## 1. Validation matrix
 
@@ -134,4 +137,3 @@ PYTHONPATH=src python scripts/profile_cached_decode.py \
 
 Profiler traces are intentionally not committed because they are large. The repository keeps the
 small profile summaries and performance JSON needed to audit the published claims.
-

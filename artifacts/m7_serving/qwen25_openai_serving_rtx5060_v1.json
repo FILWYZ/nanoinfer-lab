@@ -1,7 +1,7 @@
 {
   "passed": true,
   "transport": "FastAPI TestClient ASGI; real uvicorn loopback validated separately",
-  "model_path": "/home/asus/CUDA/CUDA1/cuda-llm-kernels/models/Qwen2.5-0.5B",
+  "model_path": "/path/to/models/Qwen2.5-0.5B",
   "model_id": "qwen2.5-0.5b-nanoinfer",
   "device": "cuda:0",
   "dtype": "bfloat16",

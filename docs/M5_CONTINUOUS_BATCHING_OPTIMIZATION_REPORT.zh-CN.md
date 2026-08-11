@@ -181,13 +181,13 @@ Ruff:                       passed
 ## 11. 可复现命令
 
 ```bash
-cd /home/asus/CUDA/CUDA1/cuda-llm-kernels/NanoInfer
+cd /path/to/nanoinfer-lab
 
 PYTHONPATH=src \
-/home/asus/CUDA/CUDA1/cuda-llm-kernels/.venv/bin/python \
+.venv/bin/python \
   -m pytest tests/test_continuous_batching.py -q
 
-/home/asus/CUDA/CUDA1/cuda-llm-kernels/.venv/bin/python \
+.venv/bin/python \
   scripts/run_continuous_batching_validation.py \
   --device cuda:0 \
   --dtype float16 \

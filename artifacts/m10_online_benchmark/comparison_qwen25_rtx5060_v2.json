@@ -62,7 +62,7 @@
       "device": "cuda:0",
       "device_name": "NVIDIA GeForce RTX 5060",
       "dtype": "bfloat16",
-      "model_path": "/home/asus/CUDA/CUDA1/cuda-llm-kernels/models/Qwen2.5-0.5B"
+      "model_path": "/path/to/models/Qwen2.5-0.5B"
     },
     "transformers-eager-serial": {
       "torch": "2.13.0+cu130",
@@ -70,7 +70,7 @@
       "device": "cuda:0",
       "device_name": "NVIDIA GeForce RTX 5060",
       "dtype": "bfloat16",
-      "model_path": "/home/asus/CUDA/CUDA1/cuda-llm-kernels/models/Qwen2.5-0.5B"
+      "model_path": "/path/to/models/Qwen2.5-0.5B"
     },
     "nanoinfer-openai": {
       "torch": "2.13.0+cu130",
@@ -78,7 +78,7 @@
       "device": "cuda:0",
       "device_name": "NVIDIA GeForce RTX 5060",
       "dtype": "bfloat16",
-      "model_path": "/home/asus/CUDA/CUDA1/cuda-llm-kernels/models/Qwen2.5-0.5B"
+      "model_path": "/path/to/models/Qwen2.5-0.5B"
     },
     "vllm-openai": {
       "torch": "2.13.0+cu130",
@@ -86,7 +86,7 @@
       "device": "cuda:0",
       "device_name": "NVIDIA GeForce RTX 5060",
       "dtype": "bfloat16",
-      "model_path": "/home/asus/CUDA/CUDA1/cuda-llm-kernels/models/Qwen2.5-0.5B"
+      "model_path": "/path/to/models/Qwen2.5-0.5B"
     }
   },
   "results": {

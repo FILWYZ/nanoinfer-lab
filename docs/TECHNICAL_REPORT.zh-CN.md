@@ -1,4 +1,7 @@
-# NanoInfer 技术设计与运行实测报告
+# NanoInfer 技术设计与运行实测报告（M0 历史基线）
+
+> 本文记录固定 Slot 单请求 Runtime 阶段。文中的“尚未实现”属于当时状态；当前能力请以根目录
+> README 和 `FINAL_OPTIMIZATION_RELEASE_REPORT.zh-CN.md` 为准。
 
 > 从需求构思、正确性合同、运行时实现、CUDA 优化到 RTX 5060 实测
 

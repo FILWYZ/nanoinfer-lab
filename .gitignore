@@ -1,0 +1,35 @@
+.DS_Store
+.env
+.venv/
+build/
+build-*/
+dist/
+*.egg-info/
+__pycache__/
+*.py[cod]
+*.so
+*.o
+*.a
+*.log
+*.ncu-rep
+*.nsys-rep
+*.prof
+*.sqlite
+compile_commands.json
+.coverage
+.pytest_cache/
+.ruff_cache/
+.idea/
+.vscode/
+
+# Models and checkpoints are external assets.
+models/
+checkpoints/
+*.safetensors
+*.bin
+*.pt
+*.pth
+
+# Keep curated artifacts only; local reproductions are ignored.
+artifacts/reproduction*/
+artifacts/**/*trace*.json

@@ -1,265 +1,272 @@
-# NanoInfer
+# NanoInfer Lab
 
-面向单 GPU Decoder-only Transformer 的可审计 PyTorch/CUDA 推理运行时。
+[![CI](https://github.com/FILWYZ/nanoinfer-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/FILWYZ/nanoinfer-lab/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](./pyproject.toml)
+[![License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 
-> A compact inference runtime that makes weight contracts, cached execution,
-> CUDA fast paths, performance methodology, and current limitations explicit.
+一个面向学习与工程验证的单 GPU LLM 推理 Runtime。
 
-## 一分钟了解项目
+> A learning-oriented single-GPU LLM inference runtime built with PyTorch and
+> CUDA, with reproducible RTX 5060 experiments.
 
-NanoInfer 从独立 PyTorch Reference Model 出发，完成了严格权重加载、Full-Prefix、
-Prefill、单 token Decode、Fixed/Paged KV Cache 和可配置 Sampling，并使用四类
-自定义 CUDA 融合算子优化 FP16 Cached Decode。
+NanoInfer Lab 从一个可审计的 PyTorch Decoder-only Reference Model 出发，逐步实现真实
+HF/Qwen 权重加载、增量推理、Paged KV Cache、请求调度、Continuous Batching、CUDA Graph、
+OpenAI-compatible Serving、请求治理、指标和在线 Benchmark。
 
-当前已完成 Hugging Face/Qwen 接入以及 Paged KV 的 BlockPool、Allocator、BlockTable、
-Request KV 状态、事务回滚和容量指标，并完成 FCFS Request Scheduler、三重 Admission
-Budget、终态资源释放、Grouped Continuous Batching，以及 Batch×Context CUDA Graph
-Dispatcher；现在还具备异步 Request Manager、OpenAI-compatible API 和 SSE。生产级
-请求治理、Prometheus/Grafana Observability 与 Online Benchmark 已形成代码、故障矩阵、
-真实 Qwen/RTX 5060 证据和 vLLM 公平对比；部署工程、多阶段 GPU 镜像、分层 CI、Ragged
-Paged Decode、Prefill 显存优化和 Exact Prefix Cache 已形成最终工程候选版。Profile 不支持
-继续优先投入 INT4/FP8/Memory Pool，三项负优化也已留档。其中容器 live gate 受服务器缺少
-Docker daemon 阻塞，SSE client-disconnect 门禁仍待授权复跑。执行顺序与
-完成门禁见 [ROADMAP.md](./docs/ROADMAP.md)，教学与个人验收顺序见
-[LEARNING_PLAN.md](./docs/LEARNING_PLAN.md)。
+这是个人学习项目，不是 vLLM/TensorRT-LLM 的替代品，也不宣称具备通用生产性能。项目重点是
+记录一条完整且可复核的推理系统学习路线：为什么选择某项优化、如何验证正确性、结果是否值得
+保留，以及哪些实验因为负收益被关闭。
 
-主负载：RTX 5060、L8/C512/I1408/H8、FP16 SDPA、B1/P128/O32。
+## 项目范围
 
-| Metric | Initial Cached | Final Cached | Change |
-|---|---:|---:|---:|
-| TPOT P50 | `7.200 ms` | `1.467 ms` | `-79.6%` |
-| Throughput P50 | `138.01 tok/s` | `669.66 tok/s` | `4.85x` final |
-| Peak transient memory | `7,209,984 B` | `2,424,832 B` | `-66.4%` |
+当前验证合同：
 
-验证结果：
-
-- 6 组 B/P Shape Sweep：Cached 相对 Full-Prefix TPOT 提速 `3.07-3.65x`；
-- 除待授权复跑的 1 项 SSE 断连门禁外，172 项测试在普通与
-  `CUDA_LAUNCH_BLOCKING=1` 模式均通过；
-- 21/21 自定义算子通过 Compute Sanitizer memcheck，`0 errors`；
-- MiniMind 同权重 Full-Prefix 作为外部正确性 Oracle。
-
-## 解决了什么问题
-
-一个能输出 logits 的模型并不等于推理运行时。NanoInfer 将以下问题组织成可测试的
-工程闭环：
-
-1. Config 如何区分结构合法、当前支持与运行容量；
-2. 外部 checkpoint 如何显式映射并在失败时保持模型未修改；
-3. Cached step 如何逐步对齐 Full-Prefix Oracle；
-4. KV Cache 如何管理物理写入、逻辑长度、slot 生命周期与异常恢复；
-5. 如何用 Profiler 和公平 A/B 识别真正的端到端优化，而不是只展示算子微基准。
-
-## 实现范围
-
-### Runtime
-
-- immutable `ModelConfig` / `RuntimeConfig` 与支持矩阵；
-- explicit MiniMind-to-canonical weight adapter；
-- explicit Hugging Face Llama/Qwen-to-canonical weight adapter；
-- HF config、单文件/分片 safetensors 和 tokenizer 接口；
-- transactional Strict Loader：key、shape、dtype、tie、collision；
-- PyTorch Reference Model：RMSNorm、RoPE、MHA、SwiGLU；
-- GQA/MQA、QKV bias、显式 head dimension、Q/K Norm 与两类 RoPE layout；
-- Full-Prefix、Prefill、单 token Decode；
-- 生成专用 Prefill last-token-only Final Norm/LM Head，P128 瞬时显存 `-82.7%`；
-- `[layers, slots, Hkv, Tmax, head_dim]` 连续 K/V storage；
-- slot lease/release、容量检查、逻辑长度与 staged append；
-- `[layers, blocks, Hkv, block_size, head_dim]` Paged KV Block Pool；
-- BlockAllocator、BlockTable、RequestKVState、事务式 append/abort 和 OOM 回滚；
-- Fixed/Paged 运行时选择以及 utilization、reservation efficiency、物理字节指标；
-- Request 状态机、Waiting/Running Queue、严格 FCFS 与 Batch/Token/KV Admission；
-- FINISHED/CANCELLED/TIMEOUT/FAILED 的统一 Slot、Block 和 Reservation 释放；
-- iteration 级 Continuous Batch、动态加入/退出、混合 Prefill/Decode 和即时 KV 回收；
-- 可配置 Chunked Prefill 与非空 KV prompt append（短上下文 A/B 负收益，默认关闭）；
-- Paged KV prepare/replay/commit 外部写事务与静态 Tensor BlockTable；
-- Exact Prefix KV LRU：完整 block 引用计数共享、partial tail 私有恢复、关停释放；
-- B1/B2/B4/B8/B16 × Context Bucket CUDA Graph Dispatcher；
-- 基于逐行 position/BlockTable 的 Ragged Paged Decode 与异长 KV 原子事务；
-- Continuous Engine 可选 Graph Decode、lazy capture、安全 fallback 和 Graph 指标；
-- Async Request Manager、线程安全 ModelRunner 与 Continuous Engine 后台驱动；
-- OpenAI completions/chat/models、SSE、health 与 Prometheus text metrics；
-- Cancellation、Timeout、Admission、Queue Limit、Backpressure、故障回收与优雅退出；
-- TTFT/TPOT/E2E/Queue/Prefill/Decode Histogram、Request/Token/Batch/KV/GPU 指标；
-- Prometheus scrape 配置与 Grafana 9 面板 provisioning；
-- 1/5/10/20 req/s open-loop benchmark、逐请求 trace 与自动对比报告；
-- Exact/Ragged 公平 A/B：20 req/s 下 Decode group `-56.6%`、Token throughput `+56.2%`；
-- 重复 prompt Prefix Cache A/B：TTFT P95 `-70.5%`、E2E P95 `-58.7%`；
-- EOS、PAD、最大新 token、finish reason 与异常回收。
-- Greedy、Temperature、Top-K、Top-P、Repetition Penalty、多 EOS、Stop token
-  sequence 与可复现随机种子。
-
-### CUDA fast paths
-
-- fused RoPE + KV append；
-- fused RMSNorm；
-- fused SwiGLU；
-- fused residual Add + RMSNorm；
-- PyTorch Dispatcher、FakeTensor/opcheck、current CUDA stream；
-- contiguous FP16 快路径和可审计 PyTorch fallback。
-
-### Retained optimizations
-
-- 连续 slot 的 zero-copy Cache view；
-- slot/position metadata 复用；
-- trusted internal Decode token validation；
-- Prefill 与 single-query Decode 的结构化 SDPA Mask；
-- 跨层 deferred residual scheduling。
+```text
+GPU: NVIDIA GeForce RTX 5060
+Models: Qwen2.5-0.5B / Qwen3-0.6B
+DType: BF16 / FP16
+Runtime: single process, single worker, single GPU
+Maximum context in final serving benchmark: 128 tokens
+```
 
 ## 架构
 
 ```mermaid
 flowchart TD
-    A["Model / Runtime Config"] --> B["Support validation"]
-    C["External checkpoint"] --> D["Explicit adapter"]
-    D --> E["Canonical state"]
-    E --> F["Transactional strict loader"]
-    B --> G["NanoInferModel"]
-    F --> G
-    G --> H["Full-prefix oracle path"]
-    G --> I["Prefill"]
-    G --> J["Single-token Decode"]
-    I --> K["Fixed / Paged KV Cache"]
-    J --> K
-    I --> L["Greedy generation"]
-    J --> L
-    M["PyTorch fallback"] --> G
-    N["CUDA extension fast paths"] --> G
+    A["OpenAI HTTP / SSE"] --> B["Tokenizer / Chat Template"]
+    B --> C["AsyncRequestManager"]
+    C --> D["ModelRunner"]
+    D --> E["FCFS Scheduler"]
+    E --> F["ContinuousBatchEngine"]
+    F --> G["Prefill / Prefix Cache"]
+    F --> H["Ragged Paged Decode"]
+    H --> I["CUDA Graph Dispatcher"]
+    G --> J["Qwen / Llama Adapter + Model"]
+    I --> J
+    J --> K["Paged KV Block Pool"]
+    J --> L["Token Event"]
+    L --> C
+    C --> M["JSON / SSE"]
+    C --> N["Prometheus Metrics"]
 ```
 
-更详细的所有权、状态提交和快路径设计见
-[ARCHITECTURE.md](./docs/ARCHITECTURE.md)。
+核心所有权边界：
+
+- API 负责协议、Tokenizer 和 SSE，不直接修改 KV；
+- Manager 负责异步请求生命周期和 Token Event；
+- ModelRunner 用单锁保护同步 Engine 状态；
+- Scheduler 负责状态、Batch/Token/KV Admission 和终态释放；
+- Paged KV 使用事务式 Prepare/Commit/Abort 管理物理 Block；
+- CUDA Graph 只捕获 Shape/地址可控的 Decode 热路径。
+
+## 已实现内容
+
+### Model Runtime
+
+- Hugging Face `config.json`、单文件/分片 safetensors、tokenizer 和 chat template；
+- Llama/Qwen2/Qwen3 Adapter 与 Canonical Weight Names；
+- 事务式 Strict Loader：missing/unexpected/collision/shape/dtype/tie 校验；
+- Qwen2.5-0.5B、Qwen3-0.6B；
+- MHA/GQA/MQA、QKV bias、显式 head dimension、Q/K Norm、RoPE；
+- FP32/BF16/FP16；
+- Full-Prefix、Prefill、单 Token Decode；
+- Greedy、Temperature、Top-K、Top-P、Repetition Penalty、EOS/Stop 的离线生成路径。
+
+### KV、调度与批处理
+
+- Fixed Slot KV Cache 基线；
+- `KVBlockPool`、`BlockAllocator`、`BlockTable`、`RequestKVState`；
+- Paged KV allocate/append/free/reuse、OOM 和多层故障原子回滚；
+- WAITING/RUNNING/FINISHED/CANCELLED/TIMEOUT/FAILED 状态机；
+- FCFS、`max_batch_size`、Token Budget、KV Reservation；
+- Continuous Batching、动态加入/退出、Prefill/Decode 混合调度；
+- Context-bucket Ragged Decode；
+- Exact Prefix KV LRU 与 one-hit admission filter。
+
+### GPU 执行
+
+- Batch×Context CUDA Graph Bucket；
+- 静态输入/输出 Buffer、Lazy Capture、Replay/Fallback 指标；
+- Ragged `position_ids`、BlockTable 和逐行 KV 事务；
+- 自定义 CUDA 算子：RoPE+KV Append、RMSNorm、SwiGLU、Residual Add+RMSNorm；
+- PyTorch fallback、opcheck/FakeTensor 和 Compute Sanitizer 验证。
+
+### Serving 与工程化
+
+- `/v1/completions`、`/v1/chat/completions`、`/v1/models`；
+- `/health`、`/metrics` 和 SSE Streaming；
+- Cancellation、Timeout、Queue Limit、Backpressure、Failure Cleanup、Graceful Shutdown；
+- TTFT/TPOT/E2E/Queue/Prefill/Decode、Batch、KV、GPU Allocator、Graph 指标；
+- Prometheus 和 Grafana 9 面板配置；
+- 1/5/10/20 req/s deterministic open-loop benchmark；
+- Transformers In-process 与 vLLM HTTP/SSE 对照；
+- Dockerfile、Docker Compose 和 CPU/CUDA 分层 CI。
+
+## Profile 驱动的优化结果
+
+以下结果只在对应 Artifact 的模型、硬件和负载合同中成立。
+
+| 优化 | 触发原因 | RTX 5060 结果 | 决策 |
+|---|---|---|---|
+| Ragged Paged Decode | Exact length 导致一轮多个 Decode Group 串行执行 | Groups `-56.6%`，Token throughput `+56.2%`，TPOT P95 `-63.8%` | 默认保留 |
+| Prefill last-token projection | 生成只使用最后位置 Logits，完整 Vocab Projection 被丢弃 | P128 transient memory `-33.29 MB / -82.7%`，Logits diff `0` | 默认保留 |
+| Exact Prefix KV Cache | Benchmark 中存在四个重复 Prompt | TTFT P95 `-70.5%`，E2E P95 `-58.7%` | 512 Token + one-hit filter |
+| Adaptive Context Merge | 尝试继续减少 Graph Replay | TPOT P95 `+61.3%` | 默认关闭 |
+| Graph 内 Argmax | 尝试减少一次 Graph 外 Reduction Launch | Throughput `-0.5%`，GPU memory `+24.4 MB` | 默认关闭 |
+| Chunked Prefill C32 | 验证短上下文是否需要切块 | Throughput `-18.4%`，TTFT P95 `+397.1%` | 默认关闭 |
+
+完整因果路线见 [优化技术路线](./docs/OPTIMIZATION_ROUTE.zh-CN.md)。
+
+## 最终在线结果
+
+合同：Qwen2.5-0.5B、BF16、4 个固定重复 Prompt、O16、Greedy、EOS disabled、B16/C128、
+Ragged CUDA Graph、Prefix Cache 512；每档 20 measured + 4 warm-up。
+
+| 输入速率 | Request throughput | Token throughput | TTFT P95 | TPOT P95 | E2E P95 | Queue P95 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 req/s | 1.04 req/s | 16.72 tok/s | 33.83 ms | 9.35 ms | 147.91 ms | 2.90 ms |
+| 5 req/s | 5.13 req/s | 82.06 tok/s | 6.55 ms | 7.39 ms | 101.49 ms | 3.36 ms |
+| 10 req/s | 10.03 req/s | 160.43 tok/s | 0.84 ms | 6.47 ms | 94.04 ms | 0.32 ms |
+| 20 req/s | 18.09 req/s | 289.39 tok/s | 20.83 ms | 12.99 ms | 204.11 ms | 0.72 ms |
+
+原始证据：
+[final_repeated_qwen25_rtx5060_v2.json](./artifacts/final_release/final_repeated_qwen25_rtx5060_v2.json)。
+
+### 与 Transformers / vLLM 的关系
+
+M10 的较早版本在相同 HTTP/SSE 合同、20 req/s 下得到：
+
+```text
+NanoInfer: 146.31 tok/s
+vLLM:      316.03 tok/s
+```
+
+同阶段 NanoInfer In-process 吞吐高于串行 Transformers，但明显低于 vLLM。后续 Ragged/Prefix
+结果没有重新与同版本 vLLM 做完整单变量对照，因此不将最终 `289.39 tok/s` 与上述 vLLM 数字
+直接比较。项目目标是理解和验证推理系统机制，不是制造“超过 vLLM”的结论。
+
+## 正确性与测试
+
+最终工程记录：
+
+```text
+Ruff: passed
+Deployment contracts: 5/5
+pytest: 172 passed, 1 deselected, 13 subtests
+CUDA_LAUNCH_BLOCKING=1: 172 passed, 1 deselected, 13 subtests
+Compute Sanitizer history: 21/21, 0 errors
+```
+
+`1 deselected` 是真实 SSE client-disconnect 精确门禁；清理逻辑已经实现，但该项没有在最终
+合同中单独授权执行，因此保留为公开边界。
 
 ## 快速开始
 
-### 1. 安装 Reference Runtime
+### CPU 开发与测试
 
 ```bash
-cd NanoInfer
 python -m venv .venv
 source .venv/bin/activate
 
-# 先安装与本机 CPU/CUDA 环境匹配的 PyTorch
-python -m pip install -e .
+python -m pip install --upgrade pip
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -e '.[hf,serve,dev]'
+
+NANOINFER_CI_CPU_ONLY=1 pytest -q
 ```
 
-### 2. 运行不依赖外部 Oracle 的测试
+### 本地 HF 模型验证
 
-```bash
-PYTHONPATH=src python -m unittest discover -s tests -v
-```
-
-未设置 `MINIMINDLAB_ROOT` 时，3 个 MiniMind 集成测试模块会明确显示为 skipped；
-Config、Loader、Cache、Benchmark、Comparison 等自包含测试仍会运行。
-
-安装 HF 可选依赖：
-
-```bash
-python -m pip install -e '.[hf]'
-```
-
-使用已下载到本地的 Qwen/Llama 目录运行 Transformers Oracle：
+模型权重不包含在仓库中。准备本地 Qwen2.5-0.5B 或 Qwen3-0.6B 目录后：
 
 ```bash
 PYTHONPATH=src python scripts/run_hf_validation.py \
   --model-path /path/to/Qwen2.5-0.5B \
   --device cuda:0 \
   --dtype bfloat16 \
-  --output artifacts/hf_qwen25_validation.json
+  --output artifacts/reproduction/hf_qwen25.json
 ```
 
-### 3. 构建 CUDA Extension
+### 构建 CUDA Extension
 
 ```bash
 TORCH_CUDA_ARCH_LIST=12.0 MAX_JOBS=4 \
 python setup_cuda.py build_ext --inplace
 ```
 
-`12.0` 对应本项目实测 RTX 5060。其他 GPU 请按实际 Compute Capability 设置。
+`12.0` 对应本项目实测 RTX 5060；其他 GPU 请使用实际 Compute Capability。
 
-### 4. 运行端到端基准
+### 启动 OpenAI-compatible Server
 
 ```bash
-PYTHONPATH=src python scripts/run_performance_baseline.py \
+PYTHONPATH=src python scripts/serve_openai.py \
+  --model-path /path/to/Qwen2.5-0.5B \
+  --model-id qwen2.5-0.5b-nanoinfer \
   --device cuda:0 \
-  --dtype float16 \
-  --attention-backend sdpa \
-  --batch-size 1 \
-  --prompt-length 128 \
-  --output-tokens 32 \
-  --warmup-runs 3 \
-  --measured-runs 20 \
-  --output artifacts/reproduction_b1_p128_o32.json
+  --dtype bfloat16 \
+  --max-batch-size 16 \
+  --max-sequence-length 128 \
+  --cache-capacity-tokens 4096 \
+  --graph-mode auto
 ```
 
-完整测试矩阵、MiniMind Oracle 接入、阻塞回归和 Compute Sanitizer 命令见
-[VALIDATION.md](./docs/VALIDATION.md)。
+### Docker Compose
 
-Docker Compose、Prometheus 和 Grafana 的启动方式见
-[DEPLOYMENT.zh-CN.md](./docs/DEPLOYMENT.zh-CN.md)。
+```bash
+cp configs/serving.env.example .env
+# 修改 .env 中的 NANOINFER_MODEL_DIR
+docker compose up --build
+```
 
-## 性能工程结论
-
-初始 Cached Decode 比 Full-Prefix 更慢。Profiler 表明理论 FLOPs 节省被 Cache gather、
-K/V concat、显式 mask、细粒度归一化和大量小 kernel launch 抵消。最终版本逐步删除
-这些热路径开销，使主要 CUDA self time 回到供应商 GEMV/GEMM 与 FlashAttention。
-
-最终 8-step Decode Profile：
-
-| Hotspot | CUDA self time |
-|---|---:|
-| GEMV/GEMM | `69.11%` |
-| FlashAttention | `17.40%` |
-| Add+RMSNorm | `6.97%` |
-| RoPE+KV append | `3.26%` |
-| SwiGLU | `1.82%` |
-| Standalone RMSNorm | `0.44%` |
-
-详细阶段结果与公平基线说明见 [PERFORMANCE.md](./docs/PERFORMANCE.md)。
-
-## 目录结构
+服务：
 
 ```text
-NanoInfer/
-├── src/nanoinfer/       # Config、Loader、Model、Cache、Executor、Generation
-├── csrc/                # CUDA kernels 与 PyTorch C++ registration
-├── tests/               # 单元、集成、CUDA operator tests
-├── scripts/             # benchmark、profile、shape sweep、validation
-├── artifacts/           # 精选结构化结果与可核对原始样本
-├── docs/                # 架构、性能、验证、完整技术报告
-├── pyproject.toml       # Reference Runtime package
-└── setup_cuda.py        # Optional CUDA Extension build
+NanoInfer:  http://localhost:8000
+Prometheus: http://localhost:9090
+Grafana:    http://localhost:3000
 ```
+
+部署细节见 [DEPLOYMENT.zh-CN.md](./docs/DEPLOYMENT.zh-CN.md)。
+
+## 仓库结构
+
+```text
+src/nanoinfer/    Model、KV、Scheduler、Batching、Graph、Serving
+csrc/             CUDA kernels 与 PyTorch registration
+tests/            CPU/CUDA 单元和集成测试
+scripts/          Validation、Profile、Benchmark、Serving
+artifacts/        精选 RTX 5060 JSON/Markdown 证据
+deploy/           Prometheus/Grafana 配置
+docs/             架构、阶段报告、优化与部署文档
+```
+
+## 当前限制
+
+- 单 GPU、单进程、单 Worker；
+- 最终在线合同为 0.5B 模型和 C128，不代表长上下文性能；
+- Ragged Decode 使用静态 Paged Gather + SDPA，不是 FlashInfer/vLLM 专用 Paged Attention；
+- Exact Prefix Cache 只匹配完整 Prompt，不是 Radix/Trie 最长前缀缓存；
+- Continuous Serving 当前以 Greedy 为稳定开放路径；
+- INT4/W4A16、FP8 KV、Multi-worker、Router 和分布式 Serving 未实现；
+- Docker/Compose 配置与静态合同已通过，但原 RTX 5060 WSL 环境当时没有 Docker daemon，
+  三容器 live gate仍需在具备 Docker的 GPU主机补测；
+- 不宣称达到或超过 vLLM 的通用生产性能。
 
 ## 文档
 
-- [运行时架构](./docs/ARCHITECTURE.md)
-- [性能优化与实测](./docs/PERFORMANCE.md)
-- [验证与复现](./docs/VALIDATION.md)
-- [完整技术报告](./docs/TECHNICAL_REPORT.zh-CN.md)
-- [HF/Qwen 真实模型验证](./docs/HF_QWEN_VALIDATION.md)
-- [HF/Qwen 阶段优化报告](./docs/PHASE1_HF_QWEN_OPTIMIZATION_REPORT.zh-CN.md)
-- [M3 Paged KV 优化工程报告](./docs/M3_PAGED_KV_OPTIMIZATION_REPORT.zh-CN.md)
-- [M4 Request Scheduler 优化报告](./docs/M4_REQUEST_SCHEDULER_OPTIMIZATION_REPORT.zh-CN.md)
-- [M5 Continuous Batching 优化报告](./docs/M5_CONTINUOUS_BATCHING_OPTIMIZATION_REPORT.zh-CN.md)
-- [M6 CUDA Graph 优化报告](./docs/M6_CUDA_GRAPH_OPTIMIZATION_REPORT.zh-CN.md)
-- [M7 OpenAI Serving 优化报告](./docs/M7_OPENAI_SERVING_OPTIMIZATION_REPORT.zh-CN.md)
-- [后续工程 Roadmap](./docs/ROADMAP.md)
-- [模块化学习计划](./docs/LEARNING_PLAN.md)
-- [结构化优化汇总](./artifacts/day07_rmsnorm/optimization_summary.json)
-- [最终 Shape Sweep](./artifacts/day07_final_shape_sweep/shape_sweep_summary.json)
+- [优化技术路线](./docs/OPTIMIZATION_ROUTE.zh-CN.md)
+- [最终优化报告](./docs/FINAL_OPTIMIZATION_RELEASE_REPORT.zh-CN.md)
+- [架构](./docs/ARCHITECTURE.md)
+- [HF/Qwen 验证](./docs/HF_QWEN_VALIDATION.md)
+- [在线 Benchmark](./docs/M10_ONLINE_BENCHMARK_REPORT.zh-CN.md)
+- [Ragged Decode 报告](./docs/M12_RAGGED_PAGED_DECODE_OPTIMIZATION_REPORT.zh-CN.md)
+- [Prefix Cache 报告](./docs/M12_PREFIX_CACHE_OPTIMIZATION_REPORT.zh-CN.md)
+- [部署](./docs/DEPLOYMENT.zh-CN.md)
+- [验证方式](./docs/VALIDATION.md)
 
-## 当前边界
+`docs/TECHNICAL_REPORT.zh-CN.md`、`docs/PERFORMANCE.md` 等文件记录 M0 单请求基线阶段；阅读时
+应结合最终优化报告，不应把历史阶段的“未实现”条目理解为当前状态。
 
-- 单 GPU；GQA/MQA 已进入 Reference 路径，现有 RoPE+KV CUDA 融合算子仍只加速
-  interleaved-RoPE MHA/FP16，HF GQA/BF16 走可审计 fallback；
-- Cached batch 要求所有 slot 逻辑长度相同；
-- Paged KV 已完成正确性与容量管理基线，但 Attention 前仍会 materialize 连续 K/V，
-  尚无直接消费 BlockTable 的 Paged Attention CUDA Kernel；
-- Continuous Batching 已支持 mixed-length Grouped 执行，但不同 cache length 尚不能进入
-  同一个 ragged Paged Attention Tensor Batch；
-- OpenAI API/SSE 已可运行，但尚无生产级 cancellation/backpressure、量化或多 GPU；
-- CUDA 快路径面向 contiguous FP16，其余情况走 Reference fallback；
-- 既有性能基准使用 synthetic token IDs，不包含 tokenizer、网络与排队时间；真实
-  Qwen 已完成正确性验证，但尚未完成在线 Serving 性能基准；
-- 本项目展示推理执行链和性能工程，不宣称为生产级服务引擎。
+## License
+
+[MIT](./LICENSE)

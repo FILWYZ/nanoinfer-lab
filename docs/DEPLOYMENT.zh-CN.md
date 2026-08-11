@@ -13,7 +13,7 @@ RTX 5060 的默认编译架构为 `12.0`。其他 GPU 必须通过
 ## 一键启动
 
 ```bash
-cd NanoInfer
+cd nanoinfer-lab
 cp configs/serving.env.example .env
 # 修改 .env 中 NANOINFER_MODEL_DIR 和 Grafana 密码
 docker compose build nanoinfer

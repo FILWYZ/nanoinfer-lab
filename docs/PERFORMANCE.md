@@ -1,4 +1,7 @@
-# Performance Engineering and Results
+# Performance Engineering and Results（M0 历史基线）
+
+> 本文记录单请求 Cached Decode 的早期性能基线。当前在线结果和 Profile 驱动优化请以根目录
+> README、M10/M12 报告和 `artifacts/final_release/` 为准。
 
 ## 1. Measurement contract
 
@@ -122,4 +125,3 @@ Evidence:
 约 `86.5%` CUDA self time 已集中在供应商 GEMV/GEMM 与 FlashAttention。继续用教学型
 手写 kernel 替换成熟实现会进入高风险、低收益区域；下一阶段更合理的方向是量化、
 CUDA Graph、真实权重和请求调度。
-

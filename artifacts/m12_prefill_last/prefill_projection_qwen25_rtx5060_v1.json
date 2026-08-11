@@ -5,7 +5,7 @@
     "torch_cuda": "13.0",
     "gpu": "NVIDIA GeForce RTX 5060",
     "dtype": "bfloat16",
-    "model_path": "/home/asus/CUDA/CUDA1/cuda-llm-kernels/models/Qwen2.5-0.5B"
+    "model_path": "/path/to/models/Qwen2.5-0.5B"
   },
   "contract": {
     "batch_size": 1,

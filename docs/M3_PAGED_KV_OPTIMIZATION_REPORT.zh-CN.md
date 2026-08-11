@@ -270,13 +270,13 @@ Benchmark 会加入 mixed-length 分布来观察真实碎片。
 ### 7.3 可复现命令
 
 ```bash
-cd /home/asus/CUDA/CUDA1/cuda-llm-kernels/NanoInfer
+cd /path/to/nanoinfer-lab
 
 PYTHONPATH=src \
-/home/asus/CUDA/CUDA1/cuda-llm-kernels/.venv/bin/python \
+.venv/bin/python \
   -m pytest tests/test_paged_cache.py -q
 
-/home/asus/CUDA/CUDA1/cuda-llm-kernels/.venv/bin/python \
+.venv/bin/python \
   scripts/run_paged_kv_validation.py \
   --device cuda:0 \
   --dtype float16 \

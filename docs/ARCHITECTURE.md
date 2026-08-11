@@ -1,4 +1,7 @@
-# NanoInfer Runtime Architecture
+# NanoInfer Runtime Architecture（M0 历史基线）
+
+> 本文记录固定 Slot 单请求阶段的架构。当前 Paged KV、Scheduler、Continuous Batching、
+> CUDA Graph 和 Serving 架构请以根目录 README 与最终优化报告为准。
 
 ## 1. Design goals
 
@@ -174,4 +177,3 @@ residual add kernel，同时保持 FP16 residual sum 的舍入顺序。该路径
 NanoInfer 当前没有 Request Scheduler、网络 API、mixed-length continuous batching、
 Paged KV Cache、GQA/MQA、量化、CUDA Graph 或多 GPU。接口保留了继续演进所需的
 所有权边界，但文档不把 Roadmap 写成已实现能力。
-

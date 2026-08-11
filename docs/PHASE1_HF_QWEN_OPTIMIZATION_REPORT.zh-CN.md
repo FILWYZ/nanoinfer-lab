@@ -367,14 +367,14 @@ BF16 的绝对误差明显大于 FP32，因为 Full-Prefix、Cached Decode 和 T
 服务器虚拟环境：
 
 ```text
-/home/asus/CUDA/CUDA1/cuda-llm-kernels/.venv
+.venv
 ```
 
 模型目录：
 
 ```text
-/home/asus/CUDA/CUDA1/cuda-llm-kernels/models/Qwen2.5-0.5B
-/home/asus/CUDA/CUDA1/cuda-llm-kernels/models/Qwen3-0.6B
+/path/to/models/Qwen2.5-0.5B
+/path/to/models/Qwen3-0.6B
 ```
 
 最终回归：
@@ -477,12 +477,12 @@ OpenAI Serving 和 Metrics，保持依赖顺序不偏航。
 全量回归：
 
 ```bash
-cd /home/asus/CUDA/CUDA1/cuda-llm-kernels/NanoInfer
+cd /path/to/nanoinfer-lab
 
 CUDA_LAUNCH_BLOCKING=1 \
-MINIMINDLAB_ROOT=/home/asus/CUDA/CUDA1/cuda-llm-kernels/MiniMindLab \
+MINIMINDLAB_ROOT=/path/to/MiniMindLab \
 PYTHONPATH=src \
-/home/asus/CUDA/CUDA1/cuda-llm-kernels/.venv/bin/python \
+.venv/bin/python \
   -m unittest discover -s tests -q
 ```
 
@@ -490,9 +490,9 @@ Qwen2.5 FP32 Oracle：
 
 ```bash
 PYTHONPATH=src \
-/home/asus/CUDA/CUDA1/cuda-llm-kernels/.venv/bin/python \
+.venv/bin/python \
   scripts/run_hf_validation.py \
-  --model-path /home/asus/CUDA/CUDA1/cuda-llm-kernels/models/Qwen2.5-0.5B \
+  --model-path /path/to/models/Qwen2.5-0.5B \
   --device cuda:0 --dtype float32 --max-sequence-length 64 \
   --output artifacts/hf_qwen25_validation_fp32.json
 ```
@@ -501,9 +501,9 @@ Qwen3 BF16 Oracle：
 
 ```bash
 PYTHONPATH=src \
-/home/asus/CUDA/CUDA1/cuda-llm-kernels/.venv/bin/python \
+.venv/bin/python \
   scripts/run_hf_validation.py \
-  --model-path /home/asus/CUDA/CUDA1/cuda-llm-kernels/models/Qwen3-0.6B \
+  --model-path /path/to/models/Qwen3-0.6B \
   --device cuda:0 --dtype bfloat16 \
   --output artifacts/hf_qwen3_validation.json
 ```
