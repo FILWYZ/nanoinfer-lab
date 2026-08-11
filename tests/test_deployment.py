@@ -20,9 +20,14 @@ class DeploymentContractTest(unittest.TestCase):
         self.assertEqual(services["nanoinfer"]["gpus"], "all")
         self.assertIn("service_healthy", str(services["prometheus"]["depends_on"]))
         self.assertIn("prometheus", services["grafana"]["depends_on"])
+        grafana_volumes = services["grafana"]["volumes"]
         self.assertIn(
-            "./deploy/grafana/provisioning:/etc/grafana/provisioning:ro",
-            services["grafana"]["volumes"],
+            "./deploy/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro",
+            grafana_volumes,
+        )
+        self.assertIn(
+            "./deploy/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro",
+            grafana_volumes,
         )
 
     def test_every_compose_bind_source_exists_or_is_parameterized(self) -> None:
@@ -59,6 +64,8 @@ class DeploymentContractTest(unittest.TestCase):
         self.assertIn("-runtime-ubuntu", dockerfile)
         self.assertIn("TORCH_CUDA_ARCH_LIST", dockerfile)
         self.assertIn("python setup_cuda.py bdist_wheel", dockerfile)
+        self.assertIn("dist/nanoinfer-*.whl", dockerfile)
+        self.assertNotIn("dist/nanoinfer_cuda-*.whl", dockerfile)
         self.assertIn("HEALTHCHECK", dockerfile)
         self.assertIn("USER nanoinfer", dockerfile)
 

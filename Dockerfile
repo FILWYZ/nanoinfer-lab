@@ -39,7 +39,7 @@ RUN pip install --no-cache-dir \
     && pip install --no-cache-dir ".[hf,serve]" ninja \
     && python setup_cuda.py bdist_wheel \
     && pip install --no-cache-dir --force-reinstall --no-deps \
-        dist/nanoinfer_cuda-*.whl
+        dist/nanoinfer-*.whl
 
 FROM nvidia/cuda:${CUDA_VERSION}-runtime-ubuntu${UBUNTU_VERSION} AS runtime
 
